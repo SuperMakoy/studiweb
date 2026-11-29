@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { onAuthStateChanged, type User } from "firebase/auth"
 import { auth } from "@/lib/firebase"
+import AccountIsolation from "./account-isolation"
 
 type Result = { name: string; expected: string; observed: string; pass: boolean }
 type Payload = { status: number; data: any }
@@ -178,7 +179,8 @@ export default function SecurityCheckClient() {
           </div>)}
           {message && <p role="status" className="rounded-lg border border-white/15 p-3 font-semibold">{message}</p>}
         </div>
-        <p className="text-xs text-slate-400">Scope: synthetic foreign-owner paths, not a real second-account file; this is not a complete application security audit.</p>
+        <p className="text-xs text-slate-400">The original 14 checks use synthetic foreign-owner paths. This is not a complete application security audit.</p>
+        {user && <AccountIsolation key={user.uid} user={user} />}
       </section>
     </main>
   )

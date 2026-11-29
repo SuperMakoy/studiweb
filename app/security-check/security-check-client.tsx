@@ -135,6 +135,25 @@ export default function SecurityCheckClient() {
         await record(name + ": tampered signature", "HTTP 401", () => deny(path, body, 401, forged))
         await record(name + ": mismatched owner UID", "HTTP 403 Access denied", () => deny(path, { ...body, userId: otherUid }, 403, token, "Access denied"))
       }
+      for (const [name, path] of [["Legacy quiz", "/api/generate-quiz"], ["Study chat", "/api/study-chat"], ["Legacy upload", "/api/process-file"]] as const) {
+        // Empty input also prevents AI calls if an auth regression occurs.
+        await record(name + ": missing token", "HTTP 401", () => deny(path, {}, 401))
+        await record(name + ": malformed token", "HTTP 401", () => deny(path, {}, 401, "fake-token"))
+        await record(name + ": tampered signature", "HTTP 401", () => deny(path, {}, 401, forged))
+      }
+      await record("Study chat: mismatched owner", "HTTP 403 Access denied",
+        () => deny("/api/study-chat", { fileId: id, userId: otherUid, message: "" }, 403, token, "Access denied"))
+      await record("Study chat: nonexistent owned file", "HTTP 404 File not found",
+        () => deny("/api/study-chat", { fileId: id, message: "Synthetic diagnostic", chatHistory: [] }, 404, token, "File not found"))
+      await record("Legacy quiz: invalid input", "HTTP 400", () => deny("/api/generate-quiz", {}, 400, token))
+      await record("Legacy upload: invalid input", "HTTP 400", () => deny("/api/process-file", {}, 400, token))
+      await record("Legacy upload: valid synthetic TXT", "HTTP 200, matching text", async () => {
+        const form = new FormData()
+        form.append("file", new Blob(["STUDI security diagnostic"], { type: "text/plain" }), "security-test.txt")
+        const r = await request("/api/process-file", { method: "POST", headers, body: form })
+        const pass = r.status === 200 && r.data?.success === true && r.data?.content === "STUDI security diagnostic"
+        return { pass, observed: "HTTP " + r.status + (pass ? " — synthetic text matched" : " — text not verified") }
+      })
       await record("Quiz: direct evaluator content rejected", "HTTP 403 evaluator access required",
         () => deny(quiz, { ...body, userId: user.uid, content: "" }, 403, token, "Direct evaluator uploads require authorized evaluator access"))
       await record("Firestore: foreign owner read (synthetic path)", "HTTP 403 PERMISSION_DENIED",
@@ -168,7 +187,7 @@ export default function SecurityCheckClient() {
             {busy ? "Running checks..." : "Run all security tests"}
           </button>}
         <div aria-live="polite" className="space-y-2">
-          {results.length > 0 && <p className="text-sm font-medium">{passed}/{results.length} completed checks passed · 14 planned</p>}
+          {results.length > 0 && <p className="text-sm font-medium">{passed}/{results.length} completed checks passed · 28 planned</p>}
           {results.map(r => <div key={r.name} className="rounded-lg border border-white/15 p-3">
             <div className="flex items-start justify-between gap-3">
               <p className="font-medium">{r.name}</p>
@@ -179,7 +198,7 @@ export default function SecurityCheckClient() {
           </div>)}
           {message && <p role="status" className="rounded-lg border border-white/15 p-3 font-semibold">{message}</p>}
         </div>
-        <p className="text-xs text-slate-400">The original 14 checks use synthetic foreign-owner paths. This is not a complete application security audit.</p>
+        <p className="text-xs text-slate-400">The 28 general checks use synthetic foreign-owner paths where applicable. This is not a complete application security audit.</p>
         {user && <AccountIsolation key={user.uid} user={user} />}
       </section>
     </main>

@@ -93,21 +93,23 @@ export default function StudyAiClient() {
     setIsLoading(true)
 
     try {
-      console.log("[v0] Sending message to API:", { fileId: selectedFile.id, fileName: selectedFile.fileName })
+      const user = auth.currentUser
+      if (!user) throw new Error("Please sign in to STUDI")
+      const token = await user.getIdToken()
 
       const response = await fetch("/api/study-chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({
           fileId: selectedFile.id,
-          fileName: selectedFile.fileName,
+          userId: user.uid,
           message: input,
           chatHistory: messages.slice(-10),
         }),
       })
 
       const data = await response.json()
-      console.log("[v0] API response:", { ok: response.ok, status: response.status, data })
+      if (auth.currentUser?.uid !== user.uid) throw new Error("Student session changed")
 
       if (!response.ok) {
         throw new Error(data.error || `Server error: ${response.status}`)

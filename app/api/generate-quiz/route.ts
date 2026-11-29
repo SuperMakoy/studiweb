@@ -1,12 +1,16 @@
 import { generateText } from "ai"
 import { groq } from "@ai-sdk/groq"
+import { BackendError, studentBackend } from "@/lib/server-firestore"
+
+export const runtime = "nodejs"
 
 export async function POST(request: Request) {
   try {
-    const { fileContent, fileName } = await request.json()
+    await studentBackend(request)
+    const { fileContent } = await request.json()
 
-    if (!fileContent) {
-      return Response.json({ error: "No file content provided" }, { status: 400 })
+    if (typeof fileContent !== "string" || !fileContent.trim() || fileContent.length > 20000) {
+      return Response.json({ error: "Provide 1–20000 characters of study content" }, { status: 400 })
     }
 
     const systemPrompt = `You are an expert educational quiz creator. Your ONLY job is to return valid JSON.
@@ -43,6 +47,7 @@ Return only the JSON object.`
 
     const { text } = await generateText({
       model: groq(process.env.GROQ_MODEL?.trim() || "openai/gpt-oss-120b"),
+      maxOutputTokens: 4096,
       system: systemPrompt,
       prompt: `Study Material:\n${fileContent}`,
     })
@@ -61,7 +66,7 @@ Return only the JSON object.`
       // Try to extract JSON from the response
       const jsonMatch = cleanedText.match(/\{[\s\S]*\}/)
       if (!jsonMatch) {
-        console.error("Raw text received:", text.substring(0, 200))
+        console.error("[STUDI] Quiz response was not JSON")
         throw new Error("No JSON found in response")
       }
       
@@ -73,7 +78,7 @@ Return only the JSON object.`
         quizData = JSON.parse(cleanedJson)
       }
     } catch (parseError: any) {
-      console.error("JSON parsing error:", parseError.message, "Text:", text.substring(0, 300))
+      console.error("[STUDI] Legacy quiz response parsing failed")
       throw new Error("Failed to parse AI response as valid JSON")
     }
 
@@ -92,7 +97,8 @@ Return only the JSON object.`
 
     return Response.json(quizData)
   } catch (error: any) {
-    console.error("Error generating quiz:", error)
-    return Response.json({ error: error.message || "Failed to generate quiz" }, { status: 500 })
+    if (error instanceof BackendError) return Response.json({ error: error.message }, { status: error.status })
+    console.error("[STUDI] Legacy quiz generation failed", error instanceof Error ? error.name : "unknown")
+    return Response.json({ error: "Failed to generate quiz" }, { status: 500 })
   }
 }

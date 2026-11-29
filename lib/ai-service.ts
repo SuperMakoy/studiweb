@@ -1,13 +1,23 @@
+import { auth } from "@/lib/firebase"
+
+async function studentToken() {
+  const user = auth.currentUser
+  if (!user) throw new Error("Please sign in to STUDI")
+  return user.getIdToken()
+}
+
 // AI Service for handling quiz generation and file processing
 
 export async function processFileAndGenerateQuiz(file: File) {
   try {
+    const token = await studentToken()
     // Step 1: Process the file
     const formData = new FormData()
     formData.append("file", file)
 
     const processResponse = await fetch("/api/process-file", {
       method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
       body: formData,
     })
 
@@ -22,6 +32,7 @@ export async function processFileAndGenerateQuiz(file: File) {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify({
         fileContent: processedData.content,
@@ -43,10 +54,12 @@ export async function processFileAndGenerateQuiz(file: File) {
 
 export async function generateQuizFromText(text: string, fileName: string) {
   try {
+    const token = await studentToken()
     const response = await fetch("/api/generate-quiz", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify({
         fileContent: text,

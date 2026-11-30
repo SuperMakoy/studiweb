@@ -32,7 +32,7 @@ export default function PersistentCheck() {
       const unauth = await call({action:"initialize"}, "")
       add("Missing student token rejected", unauth.status === 401 && typeof unauth.data?.error === "string", "HTTP "+unauth.status)
       const init = await call({action:"initialize"})
-      if (init.status !== 200 || init.data?.ok !== true) throw new Error("Initialization failed (HTTP "+init.status+")")
+      if (init.status !== 200 || init.data?.ok !== true) throw new Error("Initialization failed (HTTP "+init.status+"): "+(typeof init.data?.error === "string" ? init.data.error : "Unexpected response"))
       const day = init.data.day
       const expected = {global:"global-quota",account:"account-quota",operations:"operation-budget",disabled:"disabled",unhealthy:"meter-unverified"}
       for (const scenario of scenarios) {

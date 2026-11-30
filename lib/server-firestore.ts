@@ -87,7 +87,7 @@ export async function studentBackend(request: Request) {
     uid,
     // Server-only transport for the bounded diagnostic namespace. No bearer token is exposed.
     quotaDiagnosticStore(day: string) {
-      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(day)) throw new BackendError(400, "Invalid diagnostic day")
+      if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(day)) throw new BackendError(400, "Invalid diagnostic day")
       const prefix = `storageQuotaDiagnostics/${encodeURIComponent(uid)}/runs/${day}/records/`
       const database = `projects/${project}/databases/(default)/documents/`
       const checked = (id: string) => {

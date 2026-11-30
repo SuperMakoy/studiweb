@@ -12,7 +12,7 @@ export async function POST(request:Request){
       process.env.GCP_PROJECT_ID!=="studi-testing"||process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID!=="studi-testing")
       return reply({error:"Admin dashboard unavailable"},404)
     const code=process.env.STUDI_ADMIN_CODE
-    if(!code||code.length<16||code.length>256)return reply({error:"Admin access code not configured"},503)
+    if(!code||code.length<8||code.length>256)return reply({error:"Admin access code not configured"},503)
     const header=request.headers.get("authorization")||""
     const supplied=header.startsWith("Bearer ")?header.slice(7):""
     if(!supplied||supplied.length>256||!timingSafeEqual(hash(supplied),hash(code)))return reply({error:"Incorrect access code"},401)

@@ -83,12 +83,7 @@ export async function studentBackend(request: Request) {
 
   const root = `https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents`
   const headers = { Authorization: `Bearer ${temporary.accessToken}` }
-  return {
-    uid,
-    // Server-only transport for the bounded diagnostic namespace. No bearer token is exposed.
-    quotaDiagnosticStore(day: string) {
-      if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(day)) throw new BackendError(400, "Invalid diagnostic day")
-      const prefix = `storageQuotaDiagnostics/${encodeURIComponent(uid)}/runs/${day}/records/`
+  function quotaStore(prefix: string) {
       const database = `projects/${project}/databases/(default)/documents/`
       const checked = (id: string) => {
         if (!/^[A-Za-z0-9_-]{1,80}$/.test(id)) throw new BackendError(400, "Invalid diagnostic record")
@@ -116,6 +111,21 @@ export async function studentBackend(request: Request) {
           throw new BackendError(502, "Quota ledger commit failed")
         },
       }
+  }
+  return {
+    uid,
+    quotaDiagnosticStore(day: string) {
+      if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(day)) throw new BackendError(400, "Invalid diagnostic day")
+      return quotaStore(`storageQuotaDiagnostics/${encodeURIComponent(uid)}/runs/${day}/records/`)
+    },
+    // Fixed shared namespace, independent of student, deployment and UTC date.
+    // Never route arbitrary student requests into this ledger.
+    r2ProbeStore() {
+      if (process.env.VERCEL_GIT_COMMIT_REF !== "studi-adviser-demo" ||
+          process.env.STUDI_R2_PROBE_ENABLED !== "true" ||
+          !process.env.STUDI_R2_PROBE_UID || uid !== process.env.STUDI_R2_PROBE_UID)
+        throw new BackendError(403, "R2 probe not authorized")
+      return quotaStore("storageR2Probe/v1/records/")
     },
     async readOwnedFile(fileId: string) {
       if (!isDocumentId(fileId)) throw new BackendError(400, "Invalid file ID")

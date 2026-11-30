@@ -1,0 +1,25 @@
+# Storage cost-control implementation: simulation checkpoint
+
+The testing R2 bucket is private and empty, per the user's dashboard evidence. No R2 credentials are required for this commit. Do not connect student uploads until durable quota enforcement and verification are complete.
+
+## Proposed allocations (decimal units)
+- Standard storage: testing 1 GB; production 7 GB; 2 GB account headroom.
+- Class A: testing 100,000; production 700,000; 200,000 headroom.
+- Class B: testing 1,000,000; production 7,000,000; 2,000,000 headroom.
+- Per-file 50 MB; per-account 100 MB; proposed per-account rate 30 admitted operations/minute.
+- These are application targets, not provider billing caps; all other account usage must also fit.
+
+## Scope
+The in-memory reference policy exercises admission checks, reservations, confirmed transitions, rate/operation ceilings, stale-meter handling and shutdown flags. All tests are offline. The competing Promise admissions execute synchronously in one JS instance; this does not prove concurrency safety across Vercel functions.
+
+## Required before granting R2 access
+1. Server-owned Firestore transaction ledger; deny direct client access. Atomically reserve account/global bytes and billable attempts, with durable idempotency, ownership, retries and reconciliation. Use trusted server time and verify actual billing-period boundaries; do not silently reset counters. Keep reserved capacity until object absence and absence of in-flight writers are confirmed.
+2. Enforce request-level metering at a trusted data-plane gate. Presigned URLs can be replayed until expiry; counting URL issuance alone is insufficient. Do not expose reusable credentials or URLs that bypass hard operation ceilings. Evaluate bounded streaming via a gateway and provider request/body-size limits before enabling 50 MB files.
+3. Include all R2 operations (HEAD, GET, PUT, LIST, multipart, reconciliation, retries, and other account usage as appropriate) in the conservative budget. Verify actual classifications against R2 pricing. Use exact upload size verification, bounded retries and fail closed on unavailable accounting.
+4. Store admin shutdown flags in the server-owned ledger; authenticate administrator roles separately. Stop new admissions immediately and account for in-flight operations. Keep cleanup available subject to safe verification.
+5. Reconcile provider metrics/object inventory with ledger, test distributed transaction conflicts and failure recovery, configure alerts, and only then connect bucket-scoped credentials to Preview. Never treat a successful simulation as a guarantee of zero charges.
+
+Official references:
+- https://developers.cloudflare.com/r2/pricing/
+- https://developers.cloudflare.com/r2/api/s3/presigned-urls/
+- https://developers.cloudflare.com/billing/understand/usage-based-billing/

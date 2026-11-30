@@ -1,4 +1,7 @@
 const pdfRuntimeFiles = [
+  "./node_modules/@napi-rs/canvas/**/*",
+  "./node_modules/@napi-rs/canvas-linux-x64-gnu/**/*",
+  "./node_modules/@napi-rs/canvas-linux-arm64-gnu/**/*",
   "./node_modules/pdfjs-dist/legacy/build/pdf*.mjs",
   "./node_modules/pdfjs-dist/standard_fonts/**/*",
   "./node_modules/pdfjs-dist/cmaps/**/*",

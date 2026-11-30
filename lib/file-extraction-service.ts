@@ -45,6 +45,14 @@ async function extractPdfContent(fileData: string): Promise<string> {
   try {
     // Load the matching local worker explicitly, rather than relying on a
     // relative dynamic import from a bundled serverless module.
+    // Make the native dependency explicit so Next.js traces it. PDF.js
+    // needs these real implementations even during text-only extraction.
+    const canvas = await import("@napi-rs/canvas")
+    const runtime = globalThis as unknown as Record<string, unknown>
+    for (const key of ["DOMMatrix", "ImageData", "Path2D"] as const) {
+      if (!runtime[key]) runtime[key] = canvas[key]
+      if (typeof runtime[key] !== "function") throw new Error("Canvas runtime unavailable: " + key)
+    }
     const worker = await import("pdfjs-dist/legacy/build/pdf.worker.mjs")
     ;(globalThis as typeof globalThis & { pdfjsWorker?: unknown }).pdfjsWorker = worker
     const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs")

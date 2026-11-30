@@ -12,6 +12,7 @@
     "@ai-sdk/cohere": "2.0.19",
     "@ai-sdk/groq": "2.0.32",
     "@hookform/resolvers": "^3.10.0",
+    "@napi-rs/canvas": "^0.1.82",
     "@radix-ui/react-accordion": "1.2.2",
     "@radix-ui/react-alert-dialog": "1.1.4",
     "@radix-ui/react-aspect-ratio": "1.1.1",

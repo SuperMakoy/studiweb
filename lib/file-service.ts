@@ -12,6 +12,23 @@ import {
   where,
 } from "firebase/firestore"
 
+export const R2_FILES_ENABLED = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID === "studi-testing" && process.env.NEXT_PUBLIC_STUDI_R2_FILES_ENABLED === "true"
+export const MAX_UPLOAD_BYTES = R2_FILES_ENABLED ? 3_000_000 : 750_000
+const isR2Id = (id: string) => /^r2_[a-f0-9]{20}$/.test(id)
+
+async function r2Request(method: string, id?: string, body?: FormData) {
+  const user = auth.currentUser
+  if (!user) throw new Error("User not authenticated")
+  const token = await user.getIdToken()
+  const r = await fetch("/api/study-files" + (id ? "?id=" + encodeURIComponent(id) : ""), {
+    method, headers: { Authorization: "Bearer " + token }, body, cache: "no-store", signal: AbortSignal.timeout(60000),
+  })
+  const data = await r.json().catch(() => null)
+  if (!r.ok || !data) throw new Error(data?.error || "Storage request failed (HTTP " + r.status + ")")
+  if (auth.currentUser?.uid !== user.uid) throw new Error("Session changed")
+  return data
+}
+
 export interface StudyFile {
   id: string
   userId: string
@@ -19,7 +36,8 @@ export interface StudyFile {
   displayName?: string
   fileSize: number
   fileType: string
-  fileData: string // base64 encoded file data
+  fileData: string // base64 content, loaded on demand for R2
+  storageProvider?: "r2"
   uploadedAt: Date
   lastModified?: Date
   folderId?: string | null // Reference to folder, null means root
@@ -63,6 +81,13 @@ export async function uploadStudyFile(file: File): Promise<StudyFile> {
   if (!user) throw new Error("User not authenticated")
 
   try {
+    if (R2_FILES_ENABLED) {
+      const form = new FormData()
+      form.append("file", file)
+      const saved = await r2Request("POST", undefined, form)
+      return { id: saved.id, userId: user.uid, fileName: saved.fileName, displayName: saved.fileName,
+        fileSize: saved.fileSize, fileType: saved.fileType, storageProvider: "r2", fileData: "", uploadedAt: new Date() }
+    }
     // Convert file to base64
     const fileData = await fileToBase64(file)
 
@@ -108,7 +133,8 @@ export async function getUserFiles(): Promise<StudyFile[]> {
       displayName: doc.data().displayName || doc.data().fileName,
       fileSize: doc.data().fileSize,
       fileType: doc.data().fileType,
-      fileData: doc.data().fileData,
+      fileData: doc.data().fileData || "",
+      storageProvider: isR2Id(doc.id) ? "r2" as const : undefined,
       uploadedAt: doc.data().uploadedAt.toDate(),
       lastModified: doc.data().lastModified?.toDate(),
       folderId: doc.data().folderId || null,
@@ -126,6 +152,7 @@ export async function deleteStudyFile(fileId: string): Promise<void> {
   if (!user) throw new Error("User not authenticated")
 
   try {
+    if (isR2Id(fileId)) await r2Request("DELETE", fileId)
     // Cascade deletion of associated quiz history records
     const quizHistoryQuery = query(collection(db, "users", user.uid, "quizHistory"), where("fileId", "==", fileId))
     const quizHistoryDocs = await getDocs(quizHistoryQuery)
@@ -148,6 +175,7 @@ export async function deleteMultipleFiles(fileIds: string[]): Promise<void> {
 
   try {
     for (const fileId of fileIds) {
+      if (isR2Id(fileId)) await r2Request("DELETE", fileId)
       // Cascade deletion of associated quiz history records for each file
       const quizHistoryQuery = query(collection(db, "users", user.uid, "quizHistory"), where("fileId", "==", fileId))
       const quizHistoryDocs = await getDocs(quizHistoryQuery)
@@ -185,14 +213,17 @@ export async function getStudyFileById(userId: string, fileId: string): Promise<
       return null
     }
 
+    if (auth.currentUser?.uid !== userId) throw new Error("Access denied")
+    const stored = isR2Id(fileId) ? await r2Request("GET", fileId) : null
     return {
       id: fileSnapshot.id,
       userId: userId,
-      fileName: fileSnapshot.data().fileName,
+      fileName: stored?.fileName || fileSnapshot.data().fileName,
       displayName: fileSnapshot.data().displayName || fileSnapshot.data().fileName,
       fileSize: fileSnapshot.data().fileSize,
-      fileType: fileSnapshot.data().fileType,
-      fileData: fileSnapshot.data().fileData,
+      fileType: stored?.fileType || fileSnapshot.data().fileType,
+      fileData: stored?.fileData ?? fileSnapshot.data().fileData,
+      storageProvider: stored ? "r2" : undefined,
       uploadedAt: fileSnapshot.data().uploadedAt.toDate(),
       lastModified: fileSnapshot.data().lastModified?.toDate(),
     }

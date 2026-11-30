@@ -127,6 +127,21 @@ export async function studentBackend(request: Request) {
         throw new BackendError(403, "R2 probe not authorized")
       return quotaStore("storageR2Probe/v1/records/")
     },
+    r2FileStore() {
+      if (process.env.VERCEL_GIT_COMMIT_REF !== "studi-adviser-demo" || process.env.NEXT_PUBLIC_STUDI_R2_FILES_ENABLED !== "true")
+        throw new BackendError(503, "Testing R2 files are disabled")
+      return quotaStore("storageR2Files/v1/records/")
+    },
+    async saveR2FileMetadata(id: string, name: string, mime: string, size: number) {
+      if (!/^r2_[a-f0-9]{20}$/.test(id)) throw new BackendError(400,"Invalid R2 ID")
+      const now = { timestampValue: new Date().toISOString() }
+      const fields = {fileName:encodeValue(name),displayName:encodeValue(name),fileType:encodeValue(mime),
+        fileSize:encodeValue(size),storageProvider:encodeValue("r2"),uploadedAt:now,lastModified:now}
+      const r=await fetch(`${root}/users/${encodeURIComponent(uid)}/files?documentId=${id}`,{
+        method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({fields}),cache:"no-store",signal:AbortSignal.timeout(10000)
+      })
+      if(!r.ok)throw new BackendError(502,"Stored file could not be registered in library; contact administrator")
+    },
     async readOwnedFile(fileId: string) {
       if (!isDocumentId(fileId)) throw new BackendError(400, "Invalid file ID")
       const response = await fetch(`${root}/users/${encodeURIComponent(uid)}/files/${encodeURIComponent(fileId)}`, {
@@ -135,6 +150,10 @@ export async function studentBackend(request: Request) {
       if (response.status === 404) throw new BackendError(404, "File not found")
       if (!response.ok) throw new BackendError(502, "File lookup failed")
       const data = await response.json()
+      if (/^r2_[a-f0-9]{20}$/.test(fileId)) {
+        const {readR2StudyFile}=await import("./storage/live-files")
+        return readR2StudyFile(quotaStore("storageR2Files/v1/records/"),uid,fileId)
+      }
       const fileData = data.fields?.fileData?.stringValue
       const fileType = data.fields?.fileType?.stringValue
       const fileName = data.fields?.fileName?.stringValue

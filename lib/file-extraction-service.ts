@@ -43,8 +43,7 @@ function extractTextFile(fileData: string): string {
 
 async function extractPdfContent(fileData: string): Promise<string> {
   try {
-    const pdfjs = await import("pdfjs-dist")
-    pdfjs.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.min.js`
+    const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs")
 
     const binaryString = atob(fileData)
     const bytes = new Uint8Array(binaryString.length)
@@ -52,10 +51,11 @@ async function extractPdfContent(fileData: string): Promise<string> {
       bytes[i] = binaryString.charCodeAt(i)
     }
 
-    const pdf = await pdfjs.getDocument(bytes).promise
+    const pdf = await pdfjs.getDocument({ data: bytes, isEvalSupported: false, useSystemFonts: true, disableFontFace: true }).promise
     let text = ""
 
-    for (let i = 1; i <= Math.min(pdf.numPages, 50); i++) {
+    try {
+    for (let i = 1; i <= Math.min(pdf.numPages, 50) && text.length < 10000; i++) {
       const page = await pdf.getPage(i)
       const textContent = await page.getTextContent()
       const pageText = textContent.items.map((item: any) => item.str).join(" ")
@@ -63,6 +63,7 @@ async function extractPdfContent(fileData: string): Promise<string> {
     }
 
     return text.trim().substring(0, 10000) // Limit to 10k chars
+    } finally { await pdf.destroy() }
   } catch (error) {
     console.error("[v0] Error extracting PDF:", error)
     throw new Error("Failed to extract text from PDF. PDF might be corrupted or encrypted.")

@@ -2,7 +2,7 @@
 
 import type React from "react"
 import { useRef, useState, forwardRef } from "react"
-import { uploadStudyFile } from "@/lib/file-service"
+import { uploadStudyFile, R2_FILES_ENABLED, MAX_UPLOAD_BYTES } from "@/lib/file-service"
 import { useAuth } from "@/hooks/use-auth"
 
 interface FileUploadButtonProps {
@@ -43,7 +43,7 @@ const FileUploadButton = forwardRef<HTMLButtonElement, FileUploadButtonProps>(
         file.type === "application/vnd.ms-powerpoint" ||
         file.type === "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 
-      if (isPDF || isPPT) {
+      if ((!R2_FILES_ENABLED && isPDF) || isPPT) {
         setShowBlockedPopup(true)
         if (fileInputRef.current) {
           fileInputRef.current.value = ""
@@ -51,9 +51,9 @@ const FileUploadButton = forwardRef<HTMLButtonElement, FileUploadButtonProps>(
         return
       }
 
-      const maxSize = 1 * 1024 * 1024
+      const maxSize = MAX_UPLOAD_BYTES
       if (file.size > maxSize) {
-        onError?.("File size must be less than 1MB for storage")
+        onError?.(R2_FILES_ENABLED ? "File size must be at most 3 MB" : "File size must be at most 750 KB")
         return
       }
 
@@ -62,8 +62,8 @@ const FileUploadButton = forwardRef<HTMLButtonElement, FileUploadButtonProps>(
         "application/msword",
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       ]
-      if (!validTypes.includes(file.type)) {
-        onError?.("Only TXT and DOC files are supported")
+      if (R2_FILES_ENABLED ? !/\.(txt|docx|pdf)$/i.test(file.name) : !validTypes.includes(file.type)) {
+        onError?.(R2_FILES_ENABLED ? "Only TXT, DOCX and PDF files are supported" : "Only TXT and DOC files are supported")
         return
       }
 
@@ -124,7 +124,7 @@ const FileUploadButton = forwardRef<HTMLButtonElement, FileUploadButtonProps>(
         <input
           ref={fileInputRef}
           type="file"
-          accept=".txt,.doc,.docx"
+          accept={R2_FILES_ENABLED ? ".txt,.docx,.pdf" : ".txt,.doc,.docx"}
           onChange={handleFileChange}
           className="hidden"
           disabled={isLoading || showModal}
@@ -149,8 +149,7 @@ const FileUploadButton = forwardRef<HTMLButtonElement, FileUploadButtonProps>(
                 </div>
                 <h2 className="text-2xl font-bold text-gray-900 mb-3">File Type Not Supported</h2>
                 <p className="text-gray-600 mb-6 leading-relaxed">
-                  PDF and PowerPoint files are not supported at this time. Please upload <strong>TXT</strong> or{" "}
-                  <strong>Word DOC</strong> files instead.
+                  {R2_FILES_ENABLED ? "PowerPoint files are not supported. Please upload TXT, DOCX or PDF files instead." : "PDF and PowerPoint files are not supported at this time. Please upload TXT or Word files instead."}
                 </p>
                 <button
                   onClick={() => setShowBlockedPopup(false)}

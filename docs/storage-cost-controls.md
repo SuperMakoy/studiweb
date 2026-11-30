@@ -23,3 +23,7 @@ Official references:
 - https://developers.cloudflare.com/r2/pricing/
 - https://developers.cloudflare.com/r2/api/s3/presigned-urls/
 - https://developers.cloudflare.com/billing/understand/usage-based-billing/
+
+## Persistent reservation prototype
+
+Preview-only `storageQuotaDiagnostics/{uid}/runs/{UTC-day}/records` uses tiny fixed fixtures, separate global/account/reservation records and atomic conditional Firestore commits. Two separate HTTP requests compete for each ceiling. Replay uses the same reservation ID; totals persist and are checked via a later request. Existing security rules deny the diagnostic namespace to students; the UI checks that denial. Each testing student gets a bounded set of records per UTC day; repeated clicks still consume Firestore reads and backend calls. Do not expose this diagnostic in production. No live R2 access or production quotas are enabled. The reservation primitive does not implement finalization, provider reconciliation, monthly rollover, Class B accounting, durable rate limiting or administrative controls yet. Those remain required before live use.

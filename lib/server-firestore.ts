@@ -85,6 +85,38 @@ export async function studentBackend(request: Request) {
   const headers = { Authorization: `Bearer ${temporary.accessToken}` }
   return {
     uid,
+    // Server-only transport for the bounded diagnostic namespace. No bearer token is exposed.
+    quotaDiagnosticStore(day: string) {
+      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(day)) throw new BackendError(400, "Invalid diagnostic day")
+      const prefix = `storageQuotaDiagnostics/${encodeURIComponent(uid)}/runs/${day}/records/`
+      const database = `projects/${project}/databases/(default)/documents/`
+      const checked = (id: string) => {
+        if (!/^[A-Za-z0-9_-]{1,80}$/.test(id)) throw new BackendError(400, "Invalid diagnostic record")
+        return prefix + id
+      }
+      return {
+        async get(id: string) {
+          const r = await fetch(`${root}/${checked(id)}`, { headers, cache: "no-store", signal: AbortSignal.timeout(10000) })
+          if (r.status === 404) return null
+          if (!r.ok) throw new BackendError(502, "Quota ledger read failed")
+          const d = await r.json()
+          if (typeof d.updateTime !== "string" || typeof d.fields?.state?.stringValue !== "string") throw new BackendError(503, "Quota ledger record invalid")
+          return { version: d.updateTime, state: JSON.parse(d.fields.state.stringValue) as unknown }
+        },
+        async commit(records: { id: string; state: object; version: string | null }[]) {
+          const writes = records.map(r => ({
+            update: { name: database + checked(r.id), fields: { state: { stringValue: JSON.stringify(r.state) } } },
+            currentDocument: r.version === null ? { exists: false } : { updateTime: r.version },
+          }))
+          const r = await fetch(root + ":commit", { method: "POST", headers: { ...headers, "Content-Type": "application/json" },
+            body: JSON.stringify({ writes }), cache: "no-store", signal: AbortSignal.timeout(10000) })
+          if (r.ok) return true
+          const data = await r.json().catch(() => null)
+          if (["ABORTED", "FAILED_PRECONDITION", "ALREADY_EXISTS"].includes(data?.error?.status)) return false
+          throw new BackendError(502, "Quota ledger commit failed")
+        },
+      }
+    },
     async readOwnedFile(fileId: string) {
       if (!isDocumentId(fileId)) throw new BackendError(400, "Invalid file ID")
       const response = await fetch(`${root}/users/${encodeURIComponent(uid)}/files/${encodeURIComponent(fileId)}`, {

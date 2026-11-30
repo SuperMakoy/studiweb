@@ -1,5 +1,6 @@
 "use client"
 import { useState } from "react"
+import PersistentCheck from "./persistent-check"
 import { runQuotaChecks, type QuotaCheck } from "@/lib/storage/quota-simulation"
 import { TESTING_LIMITS, PRODUCTION_LIMITS } from "@/lib/storage/quota-policy"
 
@@ -19,7 +20,7 @@ export default function StorageCheckClient() {
     <section className="mx-auto max-w-3xl space-y-5 rounded-xl border border-white/15 p-6">
       <div className="flex justify-between gap-3"><p className="text-xs text-indigo-300 font-semibold tracking-widest">STUDI / OFFLINE SIMULATION</p><a className="text-indigo-300 text-sm underline" href="/dashboard">Dashboard</a></div>
       <h1 className="text-2xl font-bold">Storage cost-control diagnostics</h1>
-      <p className="text-slate-300 text-sm">No R2 or Firestore requests are made by these tests. No credentials or real data are used. All counters are reset for each simulation.</p>
+      <p className="text-slate-300 text-sm">The offline simulations below make no R2 or Firestore requests. No credentials or real data are used. All counters are reset for each simulation.</p>
       <div className="grid grid-cols-2 gap-3 text-sm">
         {[["Testing", TESTING_LIMITS], ["Production (proposed)", PRODUCTION_LIMITS]].map(([name, value]) => {
           const limits = value as typeof TESTING_LIMITS
@@ -37,6 +38,7 @@ export default function StorageCheckClient() {
         {results.map(r => <div key={r.name} className="rounded-lg border border-white/15 p-3"><div className="flex justify-between gap-2"><p>{r.name}</p><span className={r.pass ? "text-emerald-300" : "text-rose-300"}>{r.pass ? "PASS" : "REVIEW"}</span></div><p className="text-xs text-slate-400 mt-1">{r.detail}</p></div>)}
       </div>
       <p className="text-xs text-slate-400">Limitations: in-memory policy only, not distributed transaction, actual provider usage, reconciliation, or billing verification. No upload or download endpoint is enabled by this page.</p>
+      <PersistentCheck />
     </section>
   </main>
 }

@@ -19,6 +19,8 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (error instanceof BackendError) return NextResponse.json({ error: error.message }, { status: error.status })
     console.error("[STUDI] Extraction failed", error instanceof Error ? error.name : "unknown")
-    return NextResponse.json({ error: "Failed to extract content" }, { status: 500 })
+    const reason = error instanceof Error ? error.message : ""
+    const safe = ["PDF reader runtime unavailable", "PDF is password protected", "PDF is invalid or damaged", "PDF text extraction failed"].includes(reason) ? reason : "Failed to extract content"
+    return NextResponse.json({ error: safe }, { status: 422 })
   }
 }

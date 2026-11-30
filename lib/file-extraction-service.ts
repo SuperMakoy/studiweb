@@ -43,6 +43,10 @@ function extractTextFile(fileData: string): string {
 
 async function extractPdfContent(fileData: string): Promise<string> {
   try {
+    // Load the matching local worker explicitly, rather than relying on a
+    // relative dynamic import from a bundled serverless module.
+    const worker = await import("pdfjs-dist/legacy/build/pdf.worker.mjs")
+    ;(globalThis as typeof globalThis & { pdfjsWorker?: unknown }).pdfjsWorker = worker
     const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs")
 
     const binaryString = atob(fileData)
@@ -65,8 +69,16 @@ async function extractPdfContent(fileData: string): Promise<string> {
     return text.trim().substring(0, 10000) // Limit to 10k chars
     } finally { await pdf.destroy() }
   } catch (error) {
-    console.error("[v0] Error extracting PDF:", error)
-    throw new Error("Failed to extract text from PDF. PDF might be corrupted or encrypted.")
+    const message = error instanceof Error ? error.message : ""
+    const name = error instanceof Error ? error.name : ""
+    const reason = /DOMMatrix|canvas|Cannot find module|module not found|fake worker|workerSrc|ERR_MODULE_NOT_FOUND|process.getBuiltinModule/i.test(message)
+      ? "PDF reader runtime unavailable"
+      : name === "PasswordException" ? "PDF is password protected"
+      : name === "InvalidPDFException" ? "PDF is invalid or damaged"
+      : "PDF text extraction failed"
+    // Detailed runtime error stays in Vercel logs, not the student response.
+    console.error("[STUDI] PDF extraction:", name, message.slice(0,500))
+    throw new Error(reason)
   }
 }
 

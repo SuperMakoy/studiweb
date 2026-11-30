@@ -146,6 +146,7 @@ function repairJSON(text: string): string {
 }
 
 export async function POST(request: NextRequest) {
+  let stage = "authentication"
   try {
     const backend = await studentBackend(request)
     const { fileId, userId, length = 10, difficulty = "moderate", content } = await request.json()
@@ -159,15 +160,26 @@ export async function POST(request: NextRequest) {
         !["easy", "moderate", "hard"].includes(difficulty)) {
       return NextResponse.json({ error: "Invalid quiz options" }, { status: 400 })
     }
+    stage = "storage"
     const file = await backend.readOwnedFile(fileId)
     const fileName = file.fileName
-    const extractedContent = await extractFileContent(file.fileData, file.fileType, fileName)
+    stage = "extraction"
+    let extractedContent: string
+    try {
+      extractedContent = await extractFileContent(file.fileData, file.fileType, fileName)
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : ""
+      const safe = ["PDF reader runtime unavailable", "PDF is password protected", "PDF is invalid or damaged", "PDF text extraction failed"].includes(reason)
+        ? reason : "Could not read text from this file"
+      throw new BackendError(422, safe)
+    }
 
     if (!extractedContent || extractedContent.length === 0) {
       return NextResponse.json({ error: "No content extracted from file" }, { status: 400 })
     }
 
-    console.log("[v0] Generating quiz from extracted content using Groq API")
+    stage = "AI generation"
+    console.log("[STUDI] Extracted study text characters:", extractedContent.length)
     
     // Anderson & Krathwohl Taxonomy Distribution based on difficulty
     const taxonomyDistribution = getTaxonomyDistribution(difficulty, length)
@@ -235,12 +247,14 @@ Rules:
     })
 
     if (!groqResponse.ok) {
-      const error = await groqResponse.json()
-      throw new Error(`Groq API error: ${error.error?.message || "Unknown error"}`)
+      console.error("[STUDI] Groq HTTP status:", groqResponse.status)
+      throw new BackendError(502, groqResponse.status === 429 ? "Quiz AI service is rate limited; try again later" : "Quiz AI service returned HTTP " + groqResponse.status)
     }
 
+    stage = "AI response"
     const groqData = await groqResponse.json()
-    const text = groqData.choices[0].message.content
+    const text = groqData.choices?.[0]?.message?.content
+    if (typeof text !== "string" || !text.trim()) throw new BackendError(502, "Quiz AI returned no answer")
 
     // Parse the AI response - try multiple approaches with repair
     let quizData
@@ -254,7 +268,7 @@ Rules:
         quizData = JSON.parse(repairedJSON)
       } catch (repairError) {
         console.error("[STUDI] JSON repair failed")
-        throw new Error("Failed to parse AI response as JSON")
+        throw new BackendError(502, "Quiz AI returned incomplete or invalid questions; try 5 questions first")
       }
     }
 
@@ -264,12 +278,13 @@ Rules:
     if (!Array.isArray(quizData.questions) || quizData.questions.length === 0) {
       throw new BackendError(502, "Quiz generation returned no questions")
     }
+    stage = "saving quiz"
     await backend.saveGeneratedQuiz({ fileId, fileName, difficulty, questions: quizData.questions })
 
     return NextResponse.json(quizData)
   } catch (error: any) {
     if (error instanceof BackendError) return NextResponse.json({ error: error.message }, { status: error.status })
     console.error("[STUDI] Quiz generation failed", error instanceof Error ? error.name : "unknown")
-    return NextResponse.json({ error: "Failed to generate quiz" }, { status: 500 })
+    return NextResponse.json({ error: "Quiz failed during " + stage }, { status: 500 })
   }
 }

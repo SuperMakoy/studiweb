@@ -4,7 +4,6 @@ import PersistentCheck from "./persistent-check"
 import OperationCheck from "./operation-check"
 import CombinedCheck from "./combined-check"
 import R2Probe from "./r2-probe"
-import UsageMonitor from "./usage-monitor"
 import { runQuotaChecks, type QuotaCheck } from "@/lib/storage/quota-simulation"
 import { TESTING_LIMITS, PRODUCTION_LIMITS } from "@/lib/storage/quota-policy"
 
@@ -46,7 +45,7 @@ export default function StorageCheckClient() {
       <OperationCheck />
       <CombinedCheck />
       <R2Probe />
-      <UsageMonitor />
+      <a href="/admin" className="block text-indigo-300 underline">Open separate admin usage dashboard</a>
     </section>
   </main>
 }

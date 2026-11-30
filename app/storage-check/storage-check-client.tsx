@@ -1,6 +1,7 @@
 "use client"
 import { useState } from "react"
 import PersistentCheck from "./persistent-check"
+import OperationCheck from "./operation-check"
 import { runQuotaChecks, type QuotaCheck } from "@/lib/storage/quota-simulation"
 import { TESTING_LIMITS, PRODUCTION_LIMITS } from "@/lib/storage/quota-policy"
 
@@ -39,6 +40,7 @@ export default function StorageCheckClient() {
       </div>
       <p className="text-xs text-slate-400">Limitations: in-memory policy only, not distributed transaction, actual provider usage, reconciliation, or billing verification. No upload or download endpoint is enabled by this page.</p>
       <PersistentCheck />
+      <OperationCheck />
     </section>
   </main>
 }

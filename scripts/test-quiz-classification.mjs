@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import {test} from "node:test"
-import {validateQuestions,applyPredictions,reservationDecision,LIMITS} from "../lib/classifier/quiz-classification-rules.mjs"
+import {validateQuestions,applyPredictions,reservationDecision,LIMITS,hasQuizExplanations} from "../lib/classifier/quiz-classification-rules.mjs"
 const short=["Remember","Understand","Apply","Analyze"],full=["Remembering","Understanding","Applying","Analyzing"]
 const q=short.map((c,i)=>({id:90,question:"Question "+i,options:["A","B","C","D"],correctAnswers:[0],type:"single",cognitiveLevel:c,classifierScore:99,intendedCognitiveLevel:"Create",extra:"untrusted"}))
 const result={version:"v2a-uint8",modelSha256:"a".repeat(64),predictions:full.map((label,i)=>({label:full[(i+1)%4],score:.83}))}
@@ -24,4 +24,21 @@ test("permanent global ceiling and UTC daily student ceiling",()=>{
  assert.equal(reservationDecision({count:8},{day:"2026-12-03",count:10},day).student.count,1)
  assert.equal(reservationDecision({count:8},{day:"2026-12-05",count:1},day).status,"invalid")
  assert.equal(reservationDecision({count:-1},{day,count:0},day).status,"invalid")
+})
+
+test("file quiz requires explanations and preserves them with shuffled answers",()=>{
+ const explanation="SSH uses TCP port 22 by default."
+ const questions=q.map(item=>({...item,explanation}))
+ assert.equal(hasQuizExplanations(questions,questions.length),true)
+ for(const bad of [undefined,null,12,"","   ","No explanation provided.","N/A","none","x".repeat(4001)])
+  assert.equal(hasQuizExplanations([{...questions[0],explanation:bad}],1),false)
+ assert.equal(hasQuizExplanations(questions,5),false)
+ assert.equal(hasQuizExplanations(null,1),false)
+ assert.equal(hasQuizExplanations([null],1),false)
+ const classified=applyPredictions(questions,result)
+ classified.forEach((item,i)=>{
+  assert.equal(item.explanation,explanation)
+  assert.deepEqual(item.correctAnswers.map(j=>item.options[j]),questions[i].correctAnswers.map(j=>questions[i].options[j]))
+  assert.equal(item.intendedCognitiveLevel,questions[i].cognitiveLevel)
+ })
 })

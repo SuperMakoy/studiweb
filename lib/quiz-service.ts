@@ -6,6 +6,8 @@ export interface Question {
   options: string[]
   correctAnswers: number[]
   type: "single" | "multiple"
+  explanation?: string
+  cognitiveLevel?: "Remember" | "Understand" | "Apply" | "Analyze" | "Evaluate" | "Create"
 }
 
 export interface Quiz {

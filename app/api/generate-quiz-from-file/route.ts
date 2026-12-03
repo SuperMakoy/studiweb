@@ -7,6 +7,7 @@ import { extractFileContent } from "@/lib/file-extraction-service"
 import { getTaxonomyDistribution, buildTaxonomyInstructions } from "@/lib/quiz-taxonomy.mjs"
 
 import { reserveQuizGeneration, classifyGeneratedQuiz } from "@/lib/classifier/quiz-integration"
+import { hasQuizExplanations } from "@/lib/classifier/quiz-classification-rules.mjs"
 export const maxDuration = 90
 
 // Attempt to repair truncated JSON
@@ -135,7 +136,8 @@ Return ONLY valid JSON in this format:
       "options": ["Option 1", "Option 2", "Option 3", "Option 4"],
       "correctAnswers": [0],
       "type": "single",
-      "cognitiveLevel": "Remember"
+      "cognitiveLevel": "Remember",
+      "explanation": "Brief reason the correct answer is supported by the study material."
     }
   ]
 }
@@ -144,7 +146,9 @@ Rules:
 - Generate EXACTLY ${length} questions following the distribution above
 - Each question MUST have a "cognitiveLevel" field with one of: "Remember", "Understand", "Apply", "Analyze"
 - Label the intended cognitive demand of the question, not just its action verb. Do not generate questions at unsupported levels. Follow the requested counts, including zero counts.
-- Each question should have 4 options
+- Each question should have 4 distinct, plausible options; ensure only the keyed answer(s) satisfy the question.
+- Every question MUST include a nonempty "explanation": one concise sentence (aim for 10–20 words) explaining why the correct answer(s) are correct, grounded in the study material. Do not merely restate the answer. For multiple answers, explain the shared reason or briefly cover each correct answer.
+- Explanations and options must not refer to option letters, numbers, or positions; options will be shuffled. Avoid choices such as "all of the above" or "both A and B".
 - correctAnswers array contains the index(es) of correct options (0-3)
 - type should be "single" for one correct answer, "multiple" for multiple correct answers
 - Return ONLY valid JSON, no other text`
@@ -198,6 +202,10 @@ Rules:
         throw new BackendError(502, "Quiz AI returned incomplete or invalid questions; try 5 questions first")
       }
     }
+
+    // Reject incomplete feedback before inference and saving; no extra AI request or automatic retry.
+    if (!hasQuizExplanations(quizData?.questions, length))
+      throw new BackendError(502, "Quiz AI returned incomplete answer explanations; try again")
 
     // Final labels come only from the independently trained classifier.
     stage = "cognitive classification"

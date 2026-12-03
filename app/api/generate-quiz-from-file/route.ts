@@ -4,83 +4,7 @@ import { BackendError, isDocumentId, studentBackend } from "@/lib/server-firesto
 
 export const runtime = "nodejs"
 import { extractFileContent } from "@/lib/file-extraction-service"
-
-// Anderson & Krathwohl Taxonomy distribution percentages
-const TAXONOMY_DISTRIBUTIONS = {
-  easy: {
-    Remember: 0.5,
-    Understand: 0.3,
-    Apply: 0.2,
-    Analyze: 0,
-    Evaluate: 0,
-    Create: 0,
-  },
-  moderate: {
-    Remember: 0.3,
-    Understand: 0.2,
-    Apply: 0.2,
-    Analyze: 0.2,
-    Evaluate: 0.1,
-    Create: 0,
-  },
-  hard: {
-    Remember: 0.2,
-    Understand: 0.2,
-    Apply: 0.2,
-    Analyze: 0.2,
-    Evaluate: 0.1,
-    Create: 0.1,
-  },
-}
-
-type CognitiveLevel = "Remember" | "Understand" | "Apply" | "Analyze" | "Evaluate" | "Create"
-
-function getTaxonomyDistribution(
-  difficulty: "easy" | "moderate" | "hard",
-  totalQuestions: number
-): Record<CognitiveLevel, number> {
-  const percentages = TAXONOMY_DISTRIBUTIONS[difficulty]
-  const distribution: Record<CognitiveLevel, number> = {
-    Remember: 0,
-    Understand: 0,
-    Apply: 0,
-    Analyze: 0,
-    Evaluate: 0,
-    Create: 0,
-  }
-
-  let assigned = 0
-  const levels: CognitiveLevel[] = ["Remember", "Understand", "Apply", "Analyze", "Evaluate", "Create"]
-
-  // Calculate initial distribution
-  for (const level of levels) {
-    const count = Math.round(percentages[level] * totalQuestions)
-    distribution[level] = count
-    assigned += count
-  }
-
-  // Adjust for rounding errors - add/remove from Remember (always present)
-  if (assigned < totalQuestions) {
-    distribution.Remember += totalQuestions - assigned
-  } else if (assigned > totalQuestions) {
-    distribution.Remember -= assigned - totalQuestions
-  }
-
-  return distribution
-}
-
-function buildTaxonomyInstructions(distribution: Record<CognitiveLevel, number>): string {
-  const lines: string[] = []
-  const levels: CognitiveLevel[] = ["Remember", "Understand", "Apply", "Analyze", "Evaluate", "Create"]
-
-  for (const level of levels) {
-    if (distribution[level] > 0) {
-      lines.push(`- ${distribution[level]} question(s) at ${level.toUpperCase()} level`)
-    }
-  }
-
-  return lines.join("\n")
-}
+import { getTaxonomyDistribution, buildTaxonomyInstructions, hasSupportedCognitiveLevels } from "@/lib/quiz-taxonomy.mjs"
 
 // Attempt to repair truncated JSON
 function repairJSON(text: string): string {
@@ -187,13 +111,11 @@ export async function POST(request: NextRequest) {
     
     const systemPrompt = `You are an expert educational quiz creator using Anderson & Krathwohl's Revised Bloom's Taxonomy. Create a quiz with ${length} multiple choice questions based on the provided study material.
 
-COGNITIVE LEVELS (Anderson & Krathwohl Taxonomy):
+SUPPORTED COGNITIVE LEVELS (STUDI research scope):
 1. REMEMBER - Recall facts and basic concepts (Define, List, Name, State, Identify)
 2. UNDERSTAND - Explain ideas or concepts (Explain, Summarize, Describe, Interpret)
 3. APPLY - Use information in new situations (Apply, Demonstrate, Solve, Use)
 4. ANALYZE - Draw connections among ideas (Compare, Contrast, Differentiate, Examine)
-5. EVALUATE - Justify a decision or judgment (Justify, Critique, Defend, Judge, Which is best/most effective)
-6. CREATE - Produce new or original work (Design, Propose, Construct, What would you create/combine)
 
 QUESTION DISTRIBUTION FOR THIS QUIZ:
 ${taxonomyInstructions}
@@ -215,9 +137,8 @@ Return ONLY valid JSON in this format:
 
 Rules:
 - Generate EXACTLY ${length} questions following the distribution above
-- Each question MUST have a "cognitiveLevel" field with one of: "Remember", "Understand", "Apply", "Analyze", "Evaluate", "Create"
-- For EVALUATE questions: Use "Which is best/most effective..." or "Judge which..." phrasing
-- For CREATE questions: Use "Which design/plan would best..." or "What combination would..." phrasing
+- Each question MUST have a "cognitiveLevel" field with one of: "Remember", "Understand", "Apply", "Analyze"
+- Label the intended cognitive demand of the question, not just its action verb. Do not generate questions at unsupported levels. Follow the requested counts, including zero counts.
 - Each question should have 4 options
 - correctAnswers array contains the index(es) of correct options (0-3)
 - type should be "single" for one correct answer, "multiple" for multiple correct answers
@@ -272,12 +193,11 @@ Rules:
       }
     }
 
-    // Ensure fileName is set correctly
-    quizData.fileName = fileName
-
-    if (!Array.isArray(quizData.questions) || quizData.questions.length === 0) {
-      throw new BackendError(502, "Quiz generation returned no questions")
+    // Reject incomplete or out-of-scope generation before saving. No automatic AI retry.
+    if (!hasSupportedCognitiveLevels(quizData?.questions, length)) {
+      throw new BackendError(502, "Quiz AI returned an incomplete quiz or unsupported cognitive levels; try again")
     }
+    quizData.fileName = fileName
     stage = "saving quiz"
     await backend.saveGeneratedQuiz({ fileId, fileName, difficulty, questions: quizData.questions })
 

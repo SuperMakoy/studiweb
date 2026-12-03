@@ -1,6 +1,7 @@
 import { generateText } from "ai"
 import { groq } from "@ai-sdk/groq"
 import { BackendError, studentBackend } from "@/lib/server-firestore"
+import { hasSupportedCognitiveLevels } from "@/lib/quiz-taxonomy.mjs"
 
 export const runtime = "nodejs"
 
@@ -36,9 +37,9 @@ ABSOLUTE RULES - FOLLOW EXACTLY:
 2. Every question needs EXACTLY 4 options: options[0], options[1], options[2], options[3]
 3. correctAnswers: array with index numbers (e.g., [0] means first option is correct)
 4. type: use "single" OR "multiple"
-5. cognitiveLevel: MUST be "Remember", "Understand", "Apply", "Analyze", "Evaluate", or "Create"
+5. cognitiveLevel: MUST be "Remember", "Understand", "Apply", or "Analyze"
 6. explanation: 2-4 sentences explaining WHY this answer is correct
-7. Mix cognitive levels across questions
+7. Mix the four supported cognitive levels across questions; label intended cognitive demand, not just action verbs
 8. VALID JSON ONLY - no markdown, no code blocks, no extra text
 9. No trailing commas
 10. All strings in double quotes
@@ -82,6 +83,10 @@ Return only the JSON object.`
       throw new Error("Failed to parse AI response as valid JSON")
     }
 
+    if (!hasSupportedCognitiveLevels(quizData?.questions, 5, 10)) {
+      throw new BackendError(502, "Quiz AI returned an incomplete quiz or unsupported cognitive levels; try again")
+    }
+
     // Ensure all questions have required fields including explanation
     if (quizData.questions && Array.isArray(quizData.questions)) {
       quizData.questions = quizData.questions.map((q: any, idx: number) => ({
@@ -90,7 +95,7 @@ Return only the JSON object.`
         options: q.options ?? [],
         correctAnswers: q.correctAnswers ?? [0],
         type: q.type ?? "single",
-        cognitiveLevel: q.cognitiveLevel ?? "Remember",
+        cognitiveLevel: q.cognitiveLevel,
         explanation: q.explanation ?? "Refer to the study material for the explanation of this answer.",
       }))
     }

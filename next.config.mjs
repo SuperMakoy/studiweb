@@ -19,12 +19,26 @@ const nextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
-  serverExternalPackages: ["pdfjs-dist", "@napi-rs/canvas"],
+  serverExternalPackages: ["pdfjs-dist", "@napi-rs/canvas", "onnxruntime-node"],
   // Include the actual pnpm package files as well as top-level symlinks.
   outputFileTracingIncludes: {
     "/api/generate-quiz-from-file": pdfRuntimeFiles,
     "/api/extract-content": pdfRuntimeFiles,
     "/api/study-chat": pdfRuntimeFiles,
+    "/api/classifier-check": [
+      "./node_modules/onnxruntime-node/bin/napi-v*/linux/x64/**/*",
+      "./node_modules/.pnpm/onnxruntime-node@*/node_modules/onnxruntime-node/bin/napi-v*/linux/x64/**/*",
+    ],
+  },
+  outputFileTracingExcludes: {
+    "/api/classifier-check": [
+      "./node_modules/**/onnxruntime-node/bin/napi-v*/darwin/**/*",
+      "./node_modules/**/onnxruntime-node/bin/napi-v*/win32/**/*",
+      "./node_modules/**/onnxruntime-node/bin/napi-v*/linux/arm64/**/*",
+      "./node_modules/.pnpm/onnxruntime-node@*/node_modules/onnxruntime-node/bin/napi-v*/darwin/**/*",
+      "./node_modules/.pnpm/onnxruntime-node@*/node_modules/onnxruntime-node/bin/napi-v*/win32/**/*",
+      "./node_modules/.pnpm/onnxruntime-node@*/node_modules/onnxruntime-node/bin/napi-v*/linux/arm64/**/*",
+    ],
   },
   images: {
     unoptimized: true,

@@ -127,6 +127,13 @@ export async function studentBackend(request: Request) {
         throw new BackendError(403, "R2 probe not authorized")
       return quotaStore("storageR2Probe/v1/records/")
     },
+    // Separate fixed pilot ledger; existing storage reservations are untouched.
+    classifierProbeStore() {
+      if (process.env.VERCEL_GIT_COMMIT_REF !== "studi-adviser-demo" ||
+          !process.env.STUDI_R2_PROBE_UID || uid !== process.env.STUDI_R2_PROBE_UID)
+        throw new BackendError(403, "Classifier probe not authorized")
+      return quotaStore("classifierProbe/v1/records/")
+    },
     r2FileStore() {
       if (process.env.VERCEL_GIT_COMMIT_REF !== "studi-adviser-demo" || process.env.NEXT_PUBLIC_STUDI_R2_FILES_ENABLED !== "true")
         throw new BackendError(503, "Testing R2 files are disabled")

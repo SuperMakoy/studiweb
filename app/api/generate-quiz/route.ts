@@ -1,19 +1,22 @@
 import { generateText } from "ai"
 import { groq } from "@ai-sdk/groq"
 import { BackendError, studentBackend } from "@/lib/server-firestore"
-import { hasSupportedCognitiveLevels } from "@/lib/quiz-taxonomy.mjs"
+import { reserveQuizGeneration, classifyGeneratedQuiz } from "@/lib/classifier/quiz-integration"
 
 export const runtime = "nodejs"
+export const maxDuration = 90
 
 export async function POST(request: Request) {
   try {
-    await studentBackend(request)
+    const backend = await studentBackend(request)
     const { fileContent } = await request.json()
 
     if (typeof fileContent !== "string" || !fileContent.trim() || fileContent.length > 20000) {
       return Response.json({ error: "Provide 1–20000 characters of study content" }, { status: 400 })
     }
 
+    await reserveQuizGeneration(backend)
+    const groqModel = process.env.GROQ_MODEL?.trim() || "openai/gpt-oss-120b"
     const systemPrompt = `You are an expert educational quiz creator. Your ONLY job is to return valid JSON.
 
 RETURN EXACTLY THIS JSON STRUCTURE - no other text:
@@ -47,7 +50,8 @@ ABSOLUTE RULES - FOLLOW EXACTLY:
 Return only the JSON object.`
 
     const { text } = await generateText({
-      model: groq(process.env.GROQ_MODEL?.trim() || "openai/gpt-oss-120b"),
+      model: groq(groqModel),
+      maxRetries: 0,
       maxOutputTokens: 4096,
       system: systemPrompt,
       prompt: `Study Material:\n${fileContent}`,
@@ -83,24 +87,9 @@ Return only the JSON object.`
       throw new Error("Failed to parse AI response as valid JSON")
     }
 
-    if (!hasSupportedCognitiveLevels(quizData?.questions, 5, 10)) {
-      throw new BackendError(502, "Quiz AI returned an incomplete quiz or unsupported cognitive levels; try again")
-    }
-
-    // Ensure all questions have required fields including explanation
-    if (quizData.questions && Array.isArray(quizData.questions)) {
-      quizData.questions = quizData.questions.map((q: any, idx: number) => ({
-        id: q.id ?? idx + 1,
-        question: q.question ?? "",
-        options: q.options ?? [],
-        correctAnswers: q.correctAnswers ?? [0],
-        type: q.type ?? "single",
-        cognitiveLevel: q.cognitiveLevel,
-        explanation: q.explanation ?? "Refer to the study material for the explanation of this answer.",
-      }))
-    }
-
-    return Response.json(quizData)
+    const classified=await classifyGeneratedQuiz(quizData?.questions,5,10)
+    // Legacy text route historically returns a quiz without creating a file-owned record.
+    return Response.json({fileName:typeof quizData.fileName==="string"?quizData.fileName:"Study Material",questions:classified.questions,classification:{...classified.classification,groqModel}})
   } catch (error: any) {
     if (error instanceof BackendError) return Response.json({ error: error.message }, { status: error.status })
     console.error("[STUDI] Legacy quiz generation failed", error instanceof Error ? error.name : "unknown")

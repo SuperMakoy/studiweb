@@ -1,4 +1,5 @@
 import "server-only"
+import { createHash } from "node:crypto"
 
 export class BackendError extends Error {
   constructor(public readonly status: number, message: string) {
@@ -134,6 +135,14 @@ export async function studentBackend(request: Request) {
         throw new BackendError(403, "Classifier probe not authorized")
       return quotaStore("classifierProbe/v1/records/")
     },
+    quizClassifierStore() {
+      if(process.env.VERCEL_GIT_COMMIT_REF!=="studi-adviser-demo")throw new BackendError(503,"Testing classifier unavailable")
+      const studentKey="u_"+createHash("sha256").update(uid).digest("hex")
+      const store=quotaStore("quizClassifierPilot/v1/records/")
+      // Caller can use only the shared record and authenticated student record.
+      const allowed=(id:string)=>{if(id!=="global"&&id!==studentKey)throw new BackendError(403,"Invalid classifier ledger key")}
+      return {studentKey,get:(id:string)=>{allowed(id);return store.get(id)},commit:(records:Parameters<typeof store.commit>[0])=>{records.forEach(r=>allowed(r.id));return store.commit(records)}}
+    },
     r2FileStore() {
       if (process.env.VERCEL_GIT_COMMIT_REF !== "studi-adviser-demo" || process.env.NEXT_PUBLIC_STUDI_R2_FILES_ENABLED !== "true")
         throw new BackendError(503, "Testing R2 files are disabled")
@@ -169,13 +178,14 @@ export async function studentBackend(request: Request) {
       }
       return { fileData, fileType, fileName }
     },
-    async saveGeneratedQuiz(input: { fileId: string; fileName: string; difficulty: string; questions: unknown[] }) {
+    async saveGeneratedQuiz(input: { fileId: string; fileName: string; difficulty: string; questions: unknown[]; classification?: object }) {
       const fields = {
         fileId: encodeValue(input.fileId),
         userId: encodeValue(uid),
         fileName: encodeValue(input.fileName),
         difficulty: encodeValue(input.difficulty),
         questions: encodeValue(input.questions),
+        ...(input.classification?{classification:encodeValue(input.classification)}:{}),
         createdAt: { timestampValue: new Date().toISOString() },
         evaluationStatus: encodeValue("pending"),
       }

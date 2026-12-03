@@ -4,7 +4,10 @@ import { BackendError, isDocumentId, studentBackend } from "@/lib/server-firesto
 
 export const runtime = "nodejs"
 import { extractFileContent } from "@/lib/file-extraction-service"
-import { getTaxonomyDistribution, buildTaxonomyInstructions, hasSupportedCognitiveLevels } from "@/lib/quiz-taxonomy.mjs"
+import { getTaxonomyDistribution, buildTaxonomyInstructions } from "@/lib/quiz-taxonomy.mjs"
+
+import { reserveQuizGeneration, classifyGeneratedQuiz } from "@/lib/classifier/quiz-integration"
+export const maxDuration = 90
 
 // Attempt to repair truncated JSON
 function repairJSON(text: string): string {
@@ -84,6 +87,8 @@ export async function POST(request: NextRequest) {
         !["easy", "moderate", "hard"].includes(difficulty)) {
       return NextResponse.json({ error: "Invalid quiz options" }, { status: 400 })
     }
+    stage = "classifier admission"
+    await reserveQuizGeneration(backend)
     stage = "storage"
     const file = await backend.readOwnedFile(fileId)
     const fileName = file.fileName
@@ -144,6 +149,7 @@ Rules:
 - type should be "single" for one correct answer, "multiple" for multiple correct answers
 - Return ONLY valid JSON, no other text`
 
+    const groqModel = process.env.GROQ_MODEL?.trim() || "openai/gpt-oss-120b"
     const groqResponse = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: {
@@ -151,7 +157,7 @@ Rules:
         Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
       },
       body: JSON.stringify({
-        model: process.env.GROQ_MODEL?.trim() || "openai/gpt-oss-120b",
+        model: groqModel,
         messages: [
           {
             role: "system",
@@ -193,15 +199,13 @@ Rules:
       }
     }
 
-    // Reject incomplete or out-of-scope generation before saving. No automatic AI retry.
-    if (!hasSupportedCognitiveLevels(quizData?.questions, length)) {
-      throw new BackendError(502, "Quiz AI returned an incomplete quiz or unsupported cognitive levels; try again")
-    }
-    quizData.fileName = fileName
+    // Final labels come only from the independently trained classifier.
+    stage = "cognitive classification"
+    const classified = await classifyGeneratedQuiz(quizData?.questions, length)
+    const classification = {...classified.classification,groqModel,requestedDistribution:taxonomyDistribution}
     stage = "saving quiz"
-    await backend.saveGeneratedQuiz({ fileId, fileName, difficulty, questions: quizData.questions })
-
-    return NextResponse.json(quizData)
+    await backend.saveGeneratedQuiz({ fileId, fileName, difficulty, questions: classified.questions, classification })
+    return NextResponse.json({fileName,questions:classified.questions,classification})
   } catch (error: any) {
     if (error instanceof BackendError) return NextResponse.json({ error: error.message }, { status: error.status })
     console.error("[STUDI] Quiz generation failed", error instanceof Error ? error.name : "unknown")

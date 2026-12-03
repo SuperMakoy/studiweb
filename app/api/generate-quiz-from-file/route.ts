@@ -154,6 +154,8 @@ Rules:
 - Return ONLY valid JSON, no other text`
 
     const groqModel = process.env.GROQ_MODEL?.trim() || "openai/gpt-oss-120b"
+    // Keep the existing smaller-quiz budget; give 20 explanations bounded headroom.
+    const completionLimit = length === 20 ? 6144 : 4096
     const groqResponse = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: {
@@ -173,7 +175,7 @@ Rules:
           },
         ],
         temperature: 0.7,
-        max_tokens: 4096,
+        max_completion_tokens: completionLimit,
       }),
     })
 
@@ -184,7 +186,21 @@ Rules:
 
     stage = "AI response"
     const groqData = await groqResponse.json()
-    const text = groqData.choices?.[0]?.message?.content
+    const choice = groqData.choices?.[0]
+    const text = choice?.message?.content
+    const finishReason = ["stop", "length", "content_filter", "tool_calls", "function_call"].includes(choice?.finish_reason) ? choice.finish_reason : "unknown"
+    const safeTokens = (n: unknown) => typeof n === "number" && Number.isSafeInteger(n) && n >= 0 ? n : null
+    // Log only counts and whitelisted status, never source text, answers, credentials or user identity.
+    console.info("[STUDI] Groq completion", JSON.stringify({
+      requestedQuestions: length, completionLimit, finishReason,
+      promptTokens: safeTokens(groqData.usage?.prompt_tokens),
+      completionTokens: safeTokens(groqData.usage?.completion_tokens),
+      totalTokens: safeTokens(groqData.usage?.total_tokens),
+      reasoningTokens: safeTokens(groqData.usage?.completion_tokens_details?.reasoning_tokens),
+      responseCharacters: typeof text === "string" ? text.length : 0
+    }))
+    if (finishReason === "length")
+      throw new BackendError(502, "Quiz AI reached its response token limit; try a shorter quiz")
     if (typeof text !== "string" || !text.trim()) throw new BackendError(502, "Quiz AI returned no answer")
 
     // Parse the AI response - try multiple approaches with repair

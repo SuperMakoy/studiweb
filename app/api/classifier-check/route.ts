@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server"
+import { cpus } from "node:os"
+import { readFileSync } from "node:fs"
 import { BackendError, studentBackend } from "@/lib/server-firestore"
 import { LABELS, modelConfig } from "@/lib/classifier/model-package"
 import { classifyQuestions } from "@/lib/classifier/service"
@@ -31,9 +33,16 @@ export async function POST(request:Request){
     // Atomic admission BEFORE any model retrieval/inference; failures count.
     if(!await store.commit([{id:"attempts",state:{count:count+1,last:now},version:record?.version??null}]))
       throw new BackendError(409,"Classifier pilot admission conflict")
-    const result=await classifyQuestions(questions)
+    const result=await classifyQuestions(questions,true)
+    // Report only relevant CPU capability flags, never environment variables or identifiers.
+    let cpuFlags:string[]|null=null
+    try{
+      const line=readFileSync("/proc/cpuinfo","utf8").match(/^flags\s*:\s*(.*)$/m)?.[1]
+      if(line)cpuFlags=line.split(/\s+/).filter(x=>["avx","avx2","avx512f","avx512bw","avx512_vnni","avx_vnni","avx_vnni_int8","amx_int8"].includes(x))
+    }catch{/* Optional diagnostic, not required for inference */}
+    const hardware={cpuModel:cpus()[0]?.model??"unknown",arch:process.arch,nodeVersion:process.version,cpuFlags}
     const rows=result.predictions.map((p,i)=>({...p,question:questions[i],expected:LABELS[i],match:p.label===LABELS[i]}))
-    return reply({...result,predictions:rows,pass:rows.every(r=>r.match),remainingAttempts:LIMIT-count-1})
+    return reply({...result,hardware,predictions:rows,pass:rows.every(r=>r.match),remainingAttempts:LIMIT-count-1})
   }catch(e){
     if(e instanceof BackendError)return reply({error:e.message},e.status)
     console.error("[STUDI classifier] Probe failed:",e instanceof Error?e.name:"unknown")

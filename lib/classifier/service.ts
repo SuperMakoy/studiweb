@@ -21,7 +21,7 @@ let cached: ReturnType<typeof initialize> | undefined
 let busy = false
 // The caller must authenticate and reserve a bounded attempt before calling.
 // One session per warm process; no hidden fallback model or automatic retries.
-export async function classifyQuestions(questions:readonly string[]) {
+export async function classifyQuestions(questions:readonly string[], diagnostic=false) {
   const config = modelConfig()
   if (!Array.isArray(questions)||questions.length<1||questions.length>20||
       questions.some(q=>typeof q!=="string"||!q.trim()||q.length>4000))
@@ -51,7 +51,8 @@ export async function classifyQuestions(questions:readonly string[]) {
       mask[i*width+j]=j<rows[i].length?1n:0n
     }
     const ready=performance.now()
-    const output=await session.run({input_ids:new ort.Tensor("int64",ids,[rows.length,width]),attention_mask:new ort.Tensor("int64",mask,[rows.length,width])})
+    const feeds={input_ids:new ort.Tensor("int64",ids,[rows.length,width]),attention_mask:new ort.Tensor("int64",mask,[rows.length,width])}
+    const output=await session.run(feeds)
     const logits=output.logits
     if(!logits||logits.dims.length!==2||logits.dims[0]!==rows.length||logits.dims[1]!==LABELS.length||!(logits.data instanceof Float32Array))
       throw new BackendError(502,"Unexpected classifier output")
@@ -62,6 +63,23 @@ export async function classifyQuestions(questions:readonly string[]) {
       const exp=values.map(v=>Math.exp(v-max)), sum=exp.reduce((a,b)=>a+b,0)
       return {label:LABELS[best],score:exp[best]/sum}
     })
-    return {version:runtime.version,modelSha256:runtime.modelHash,predictions,warm,elapsedMs:Math.round(performance.now()-start),inferenceMs:Math.round(performance.now()-ready)}
+    const inferenceMs=Math.round(performance.now()-ready)
+    const raw=Array.from(logits.data)
+    let diagnostics
+    if(diagnostic){
+      const repeat=(await session.run(feeds)).logits
+      if(!repeat||!(repeat.data instanceof Float32Array)||repeat.data.length!==raw.length||
+         Array.from(repeat.data).some(v=>!Number.isFinite(v)))
+        throw new BackendError(502,"Unexpected repeat inference output")
+      diagnostics={
+        inputShape:[rows.length,width],
+        inputIds:rows.map((_,i)=>Array.from(ids.slice(i*width,(i+1)*width),Number)),
+        attentionMasks:rows.map((_,i)=>Array.from(mask.slice(i*width,(i+1)*width),Number)),
+        logits:rows.map((_,i)=>raw.slice(i*4,i*4+4)),
+        repeatMaxLogitDifference:Math.max(...raw.map((v,i)=>Math.abs(v-Number(repeat.data[i])))),
+        runtimeVersions:ort.env.versions
+      }
+    }
+    return {version:runtime.version,modelSha256:runtime.modelHash,predictions,warm,elapsedMs:Math.round(performance.now()-start),inferenceMs,...(diagnostics?{diagnostics}:{})}
   } finally {busy=false}
 }

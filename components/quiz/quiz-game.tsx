@@ -1,7 +1,7 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import QuizQuestion from "./quiz-question"
+import { useReducer, useEffect } from "react"
+import { createGameState, gameReducer, summarizeGame } from "@/lib/quiz/game-state.mjs"
 import QuizResults from "./quiz-results"
 
 type CognitiveLevel = "Remember" | "Understand" | "Apply" | "Analyze" | "Evaluate" | "Create"
@@ -28,18 +28,6 @@ interface QuizGameProps {
   difficulty?: "easy" | "moderate" | "hard"
 }
 
-interface AnswerRecord {
-  questionId: number
-  isCorrect: boolean
-  timeSpent: number
-  cognitiveLevel?: CognitiveLevel
-}
-
-interface CognitiveLevelStats {
-  total: number
-  correct: number
-}
-
 const LEVEL_COLORS: Record<CognitiveLevel, string> = {
   Remember: "#7f9fff",
   Understand: "#5dade2",
@@ -55,151 +43,40 @@ export default function QuizGame({
   totalTimeMinutes = 15,
   difficulty = "moderate",
 }: QuizGameProps) {
-  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0)
-  const [selectedAnswers, setSelectedAnswers] = useState<Record<number, number[]>>({})
-  const [showResults, setShowResults] = useState(false)
   const totalTimeSeconds = totalTimeMinutes * 60
-  const [timeRemaining, setTimeRemaining] = useState(totalTimeSeconds)
-  const [finalTimeElapsed, setFinalTimeElapsed] = useState<number | null>(null)
-
-  const [totalPoints, setTotalPoints] = useState(0)
-  const [currentStreak, setCurrentStreak] = useState(0)
-  const [answerHistory, setAnswerHistory] = useState<AnswerRecord[]>([])
-  const [finalAnswerHistory, setFinalAnswerHistory] = useState<AnswerRecord[]>([]) // Preserved for results
-  const [questionStartTime, setQuestionStartTime] = useState<number>(Date.now())
-  const [showFeedback, setShowFeedback] = useState(false)
-  const [feedbackIsCorrect, setFeedbackIsCorrect] = useState(false)
-
+  const [game, dispatch] = useReducer(gameReducer, quiz.questions, questions => createGameState(questions, totalTimeSeconds, Date.now()))
+  const currentQuestionIndex = game.index
   const currentQuestion = quiz.questions[currentQuestionIndex]
+  const selectedAnswers = game.selected
+  const timeRemaining = game.remaining
+  const totalPoints = game.points
+  const currentStreak = game.streak
+  const showResults = game.finished
+  const record = game.records[currentQuestionIndex]
+  const showFeedback = Boolean(record)
+  const feedbackIsCorrect = record?.isCorrect === true
   const isLastQuestion = currentQuestionIndex === quiz.questions.length - 1
   const isTimeLow = timeRemaining < 60
 
   useEffect(() => {
     if (showResults) return
-    const timer = setInterval(() => {
-      setTimeRemaining((prev) => {
-        if (prev <= 1) {
-          setFinalTimeElapsed(totalTimeSeconds - prev)
-          // When time runs out, save the current answer history (may be incomplete)
-          setFinalAnswerHistory(answerHistory)
-          setShowResults(true)
-          return 0
-        }
-        return prev - 1
-      })
-    }, 1000)
+    const timer = setInterval(() => dispatch({type:"tick", now:Date.now()}), 1000)
     return () => clearInterval(timer)
-  }, [showResults, totalTimeSeconds, answerHistory])
+  }, [showResults])
 
-  useEffect(() => {
-    setQuestionStartTime(Date.now())
-  }, [currentQuestionIndex])
+  const handleSelectAnswer = (optionIndex: number) =>
+    dispatch({type:"select", index:currentQuestionIndex, option:optionIndex, now:Date.now()})
 
-  const handleSelectAnswer = (optionIndex: number) => {
-    // Don't allow changing answer after feedback is shown
-    if (showFeedback) return
+  const handleNext = () =>
+    dispatch({type:"next", index:currentQuestionIndex, review:showFeedback, now:Date.now()})
 
-    const questionId = currentQuestion.id
-    const currentAnswers = selectedAnswers[questionId] || []
-    if (currentQuestion.type === "single") {
-      setSelectedAnswers({ ...selectedAnswers, [questionId]: [optionIndex] })
-    } else {
-      const newAnswers = currentAnswers.includes(optionIndex)
-        ? currentAnswers.filter((a) => a !== optionIndex)
-        : [...currentAnswers, optionIndex]
-      setSelectedAnswers({ ...selectedAnswers, [questionId]: newAnswers })
-    }
-  }
-
-  const calculateQuestionPoints = (isCorrect: boolean, timeSpent: number) => {
-    if (!isCorrect) {
-      const newPoints = Math.floor(totalPoints / 2)
-      setTotalPoints(newPoints)
-      setCurrentStreak(0)
-      return newPoints
-    }
-    const basePoints = 25
-    const speedMultiplier = timeSpent <= 15 ? 1.2 : 1.0
-    const newStreak = currentStreak + 1
-    setCurrentStreak(newStreak)
-    const earnedPoints = Math.round(basePoints * speedMultiplier * newStreak)
-    const newTotalPoints = totalPoints + earnedPoints
-    setTotalPoints(newTotalPoints)
-    return newTotalPoints
-  }
-
-  const handleNext = () => {
-    const userAnswers = selectedAnswers[currentQuestion.id] || []
-    const isCorrect =
-      userAnswers.length === currentQuestion.correctAnswers.length &&
-      userAnswers.every((a) => currentQuestion.correctAnswers.includes(a))
-
-    // Show feedback instead of moving to next question
-    if (!showFeedback) {
-      setShowFeedback(true)
-      setFeedbackIsCorrect(isCorrect)
-      return
-    }
-
-    // After feedback is shown, proceed to next question
-    const timeSpent = Math.floor((Date.now() - questionStartTime) / 1000)
-    const newRecord: AnswerRecord = { 
-      questionId: currentQuestion.id, 
-      isCorrect, 
-      timeSpent, 
-      cognitiveLevel: currentQuestion.cognitiveLevel 
-    }
-    const updatedHistory = [...answerHistory, newRecord]
-    setAnswerHistory(updatedHistory)
-
-    const finalPoints = calculateQuestionPoints(isCorrect, timeSpent)
-
-    if (isLastQuestion) {
-      setFinalTimeElapsed(totalTimeSeconds - timeRemaining)
-      setTotalPoints(finalPoints)
-      setFinalAnswerHistory(updatedHistory) // Save complete history before showing results
-      setShowResults(true)
-    } else {
-      setCurrentQuestionIndex(currentQuestionIndex + 1)
-      setShowFeedback(false)
-      setSelectedAnswers({ ...selectedAnswers, [currentQuestion.id]: [] })
-    }
-  }
-
-  const handlePrevious = () => {
-    if (currentQuestionIndex > 0) setCurrentQuestionIndex(currentQuestionIndex - 1)
-  }
+  const handlePrevious = () =>
+    dispatch({type:"previous", index:currentQuestionIndex, now:Date.now()})
 
   const handleQuit = () => {
     if (confirm("Are you sure you want to quit? Your progress will be lost.")) {
       window.location.href = "/dashboard"
     }
-  }
-
-  const calculateScore = () => {
-    // Use finalAnswerHistory which has all answers including the last question
-    return finalAnswerHistory.filter(record => record.isCorrect).length
-  }
-
-  const calculateCognitiveLevelStats = (history: AnswerRecord[]): Record<CognitiveLevel, CognitiveLevelStats> => {
-    const stats: Record<CognitiveLevel, CognitiveLevelStats> = {
-      Remember: { total: 0, correct: 0 },
-      Understand: { total: 0, correct: 0 },
-      Apply: { total: 0, correct: 0 },
-      Analyze: { total: 0, correct: 0 },
-      Evaluate: { total: 0, correct: 0 },
-      Create: { total: 0, correct: 0 },
-    }
-    
-    // Use the passed history which includes all answers including the last one
-    // (answerHistory state may not be updated yet due to React batching)
-    history.forEach((record) => {
-      const level = record.cognitiveLevel || "Remember"
-      stats[level].total++
-      if (record.isCorrect) stats[level].correct++
-    })
-    
-    return stats
   }
 
   const formatTime = (seconds: number) => {
@@ -208,23 +85,24 @@ export default function QuizGame({
     return `${mins}:${secs.toString().padStart(2, "0")}`
   }
 
-  const timeElapsed = finalTimeElapsed !== null ? finalTimeElapsed : totalTimeSeconds - timeRemaining
+  const timeElapsed = totalTimeSeconds - timeRemaining
   const progressPct = ((currentQuestionIndex + 1) / quiz.questions.length) * 100
   const levelColor = currentQuestion.cognitiveLevel
     ? LEVEL_COLORS[currentQuestion.cognitiveLevel]
     : "#7f9fff"
 
   if (showResults) {
+    const {score, cognitiveLevelStats} = summarizeGame(game)
     return (
       <QuizResults
-        score={calculateScore()}
+        score={score}
         totalQuestions={quiz.questions.length}
         fileName={quiz.fileName}
         timeElapsed={formatTime(timeElapsed)}
         fileId={fileId}
         difficulty={difficulty}
         points={totalPoints}
-        cognitiveLevelStats={calculateCognitiveLevelStats(finalAnswerHistory)}
+        cognitiveLevelStats={cognitiveLevelStats}
       />
     )
   }
@@ -438,6 +316,7 @@ export default function QuizGame({
                   key={index}
                   className={`qg-opt${isSelected ? " selected" : ""}`}
                   onClick={() => handleSelectAnswer(index)}
+                  aria-disabled={showFeedback}
                   style={{
                     display: "flex",
                     alignItems: "center",

@@ -16,6 +16,8 @@ interface QuizCustomizationModalProps {
   isLoading?: boolean
 }
 
+const QUESTION_COUNTS = [5, 10, 20] as const
+
 const DIFFICULTY_META = {
   easy:     { emoji: "🟢", label: "Easy",     color: "#58d68d", bg: "rgba(81,207,102,0.12)",  border: "rgba(81,207,102,0.3)"  },
   moderate: { emoji: "🟡", label: "Moderate", color: "#FFD43B", bg: "rgba(255,212,59,0.12)",  border: "rgba(255,212,59,0.3)"  },
@@ -28,7 +30,7 @@ export default function QuizCustomizationModal({
   onConfirm,
   isLoading = false,
 }: QuizCustomizationModalProps) {
-  const [length, setLength] = useState<number>(10)
+  const [length, setLength] = useState<(typeof QUESTION_COUNTS)[number]>(10)
   const [difficulty, setDifficulty] = useState<"easy" | "moderate" | "hard">("moderate")
 
   // ── logic unchanged ──
@@ -213,11 +215,13 @@ export default function QuizCustomizationModal({
             </div>
             <input
               type="range"
-              min="10"
-              max="50"
-              step="5"
-              value={length}
-              onChange={(e) => setLength(Number(e.target.value))}
+              min={0}
+              max={QUESTION_COUNTS.length - 1}
+              step={1}
+              value={QUESTION_COUNTS.indexOf(length)}
+              aria-label="Number of questions"
+              aria-valuetext={`${length} questions`}
+              onChange={(e) => setLength(QUESTION_COUNTS[Number(e.target.value)] ?? 10)}
               disabled={isLoading}
               className="qcm-slider"
             />
@@ -231,8 +235,9 @@ export default function QuizCustomizationModal({
                 letterSpacing: "0.5px",
               }}
             >
-              <span>10 min</span>
-              <span>50 max</span>
+              <span>5 min</span>
+              <span>10</span>
+              <span>20 max</span>
             </div>
           </div>
 

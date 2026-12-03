@@ -11,8 +11,6 @@ const BLOOMS_DATA = [
   { level: "Understand", students: 88, color: "#5dade2" },
   { level: "Apply", students: 76, color: "#58d68d" },
   { level: "Analyze", students: 64, color: "#f8c471" },
-  { level: "Evaluate", students: 52, color: "#eb984e" },
-  { level: "Create", students: 41, color: "#f1948a" },
 ]
 
 export default function TeacherAnalyticsPage() {
@@ -155,7 +153,7 @@ export default function TeacherAnalyticsPage() {
                   Bloom&apos;s Taxonomy Performance
                 </h2>
                 <p style={{ fontSize: 12, color: "rgba(255,255,255,0.4)", margin: "0 0 20px" }}>
-                  Average student success rate by cognitive level
+                  Sample student success rates by cognitive level (prototype)
                 </p>
 
                 <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>

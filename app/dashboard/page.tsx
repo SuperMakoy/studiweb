@@ -249,8 +249,6 @@ export default function DashboardPage() {
     { name: "Understand", color: "#5dade2" },
     { name: "Apply",      color: "#58d68d" },
     { name: "Analyze",    color: "#f8c471" },
-    { name: "Evaluate",   color: "#eb984e" },
-    { name: "Create",     color: "#f1948a" },
   ]
 
   const showTaxonomy = quizzes.length >= 1
@@ -547,7 +545,7 @@ export default function DashboardPage() {
                               )
                             })}
                             <div style={{ marginTop:12, padding:"10px 12px", background:"rgba(81,207,102,0.08)", borderLeft:"2px solid rgba(81,207,102,0.3)", borderRadius:6, fontSize:11, color:"rgba(255,255,255,0.5)" }}>
-                              Data resets daily. Complete more quizzes to see detailed breakdown across all cognitive levels.
+                              Data resets daily. Complete more quizzes to see detailed breakdown across STUDI's four cognitive levels. Historical scores remain unchanged.
                             </div>
                           </>
                         ) : (

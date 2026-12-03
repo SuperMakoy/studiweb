@@ -65,9 +65,9 @@ export default function QuizResults({
     const stronger: CognitiveLevel[] = []
 
     if (cognitiveLevelStats) {
-      (["Remember", "Understand", "Apply", "Analyze", "Evaluate", "Create"] as CognitiveLevel[]).forEach((level) => {
+      (["Remember", "Understand", "Apply", "Analyze"] as CognitiveLevel[]).forEach((level) => {
         const stats = cognitiveLevelStats[level]
-        if (stats.total > 0) {
+        if (stats && stats.total > 0) {
           const pct = Math.round((stats.correct / stats.total) * 100)
           if (pct >= 75) {
             stronger.push(level)
@@ -317,10 +317,10 @@ export default function QuizResults({
               Bloom&apos;s Taxonomy Breakdown
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              {(["Remember", "Understand", "Apply", "Analyze", "Evaluate", "Create"] as CognitiveLevel[]).map(
+              {(["Remember", "Understand", "Apply", "Analyze"] as CognitiveLevel[]).map(
                 (level) => {
                   const stats = cognitiveLevelStats[level]
-                  if (stats.total === 0) return null
+                  if (!stats || stats.total === 0) return null
                   const pct = Math.round((stats.correct / stats.total) * 100)
                   const color = LEVEL_COLORS[level]
                   return (

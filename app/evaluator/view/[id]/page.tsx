@@ -16,7 +16,8 @@ import { ArrowLeft, FileText, Clock, CheckCircle2, AlertTriangle, BarChart3 } fr
 
 type CognitiveLevel = "Remember" | "Understand" | "Apply" | "Analyze" | "Evaluate" | "Create"
 
-const COGNITIVE_LEVELS: CognitiveLevel[] = ["Remember", "Understand", "Apply", "Analyze", "Evaluate", "Create"]
+const COGNITIVE_LEVELS: CognitiveLevel[] = ["Remember", "Understand", "Apply", "Analyze"]
+const LEGACY_LEVELS: CognitiveLevel[] = [...COGNITIVE_LEVELS, "Evaluate", "Create"]
 
 const LEVEL_COLORS: Record<CognitiveLevel, string> = {
   Remember: "#7f9fff", Understand: "#5dade2", Apply: "#58d68d",
@@ -78,6 +79,10 @@ export default function EvaluationViewPage({ params }: { params: Promise<{ id: s
       </div>
     </div>
   )
+
+  const isClassified = quiz.classification?.source === "studi-classifier"
+  const visibleLevels = isClassified ? COGNITIVE_LEVELS : LEGACY_LEVELS
+  const classifierName = isClassified ? "STUDI" : "Legacy AI"
 
   // ── Stats calculation ──
   const totalQuestions = evaluation.questionEvaluations.length
@@ -283,10 +288,10 @@ export default function EvaluationViewPage({ params }: { params: Promise<{ id: s
             {/* ── Cognitive Level Comparison ── */}
             <div className="ev-fadeup ev-fadeup-2" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)", borderRadius: 16, padding: "18px 20px", marginBottom: 20 }}>
               <div style={{ fontFamily: "'Syne', sans-serif", fontSize: 13, fontWeight: 700, color: "rgba(255,255,255,0.7)", marginBottom: 14 }}>
-                Cognitive Level Comparison <span style={{ fontSize: 10, fontWeight: 400, color: "rgba(255,255,255,0.3)" }}>AI vs Evaluator</span>
+                Cognitive Level Comparison <span style={{ fontSize: 10, fontWeight: 400, color: "rgba(255,255,255,0.3)" }}>{classifierName} vs Evaluator</span>
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: 10 }}>
-                {COGNITIVE_LEVELS.map(level => {
+              <div style={{ display: "grid", gridTemplateColumns: `repeat(${visibleLevels.length}, minmax(0, 1fr))`, gap: 10 }}>
+                {visibleLevels.map(level => {
                   const lc = LEVEL_COLORS[level]
                   return (
                     <div key={level} style={{ textAlign: "center" }}>
@@ -296,7 +301,7 @@ export default function EvaluationViewPage({ params }: { params: Promise<{ id: s
                           <div style={{ width: 32, height: 32, borderRadius: 8, background: `${lc}18`, border: `1px solid ${lc}30`, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 3 }}>
                             <span style={{ fontFamily: "'Syne', sans-serif", fontSize: 14, fontWeight: 800, color: lc }}>{aiLevelCounts[level]}</span>
                           </div>
-                          <span style={{ fontSize: 9, color: "rgba(255,255,255,0.3)" }}>AI</span>
+                          <span style={{ fontSize: 9, color: "rgba(255,255,255,0.3)" }}>{classifierName}</span>
                         </div>
                         <div style={{ textAlign: "center" }}>
                           <div style={{ width: 32, height: 32, borderRadius: 8, background: "rgba(81,207,102,0.1)", border: "1px solid rgba(81,207,102,0.2)", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 3 }}>
@@ -358,8 +363,9 @@ export default function EvaluationViewPage({ params }: { params: Promise<{ id: s
                         {/* Level comparison */}
                         <div style={{ display: "flex", gap: 8, marginBottom: 10, flexWrap: "wrap" }}>
                           <span style={{ fontSize: 11, fontWeight: 600, color: "#9baeff", background: "rgba(91,110,232,0.12)", border: "1px solid rgba(91,110,232,0.2)", borderRadius: 100, padding: "3px 10px" }}>
-                            AI: {question.cognitiveLevel || "N/A"}
+                            {classifierName}: {question.cognitiveLevel || "N/A"}
                           </span>
+                          {isClassified && question.intendedCognitiveLevel && <span style={{ fontSize: 11, fontWeight: 600, color: "rgba(255,255,255,0.5)", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 100, padding: "3px 10px" }}>Groq intended: {question.intendedCognitiveLevel}</span>}
                           <span style={{ fontSize: 11, fontWeight: 600, color: "#51CF66", background: "rgba(81,207,102,0.1)", border: "1px solid rgba(81,207,102,0.2)", borderRadius: 100, padding: "3px 10px" }}>
                             Evaluator: {qEval?.suggestedLevel || "N/A"}
                           </span>

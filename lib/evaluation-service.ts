@@ -20,6 +20,9 @@ export interface QuizQuestion {
   correctAnswers: number[]
   type: "single" | "multiple"
   cognitiveLevel?: CognitiveLevel
+  intendedCognitiveLevel?: CognitiveLevel
+  classifierScore?: number
+  cognitiveAlignment?: boolean
 }
 
 export interface QuizForEvaluation {
@@ -29,6 +32,7 @@ export interface QuizForEvaluation {
   userId: string
   difficulty: "easy" | "moderate" | "hard"
   questions: QuizQuestion[]
+  classification?: { source?: string; version?: string; modelSha256?: string; groqModel?: string }
   questionCount: number
   createdAt: number
   evaluationStatus: "pending" | "evaluated"
@@ -99,6 +103,7 @@ export async function getQuizzesForEvaluation(): Promise<QuizForEvaluation[]> {
         userId: data.userId || "",
         difficulty: data.difficulty || "moderate",
         questions: data.questions || [],
+        classification: data.classification,
         questionCount: data.questions?.length || 0,
         createdAt: data.createdAt?.toMillis?.() || data.createdAt || Date.now(),
         evaluationStatus: data.evaluationStatus || "pending",
@@ -126,6 +131,7 @@ export async function getQuizForEvaluation(quizId: string): Promise<QuizForEvalu
       userId: data.userId || "",
       difficulty: data.difficulty || "moderate",
       questions: data.questions || [],
+        classification: data.classification,
       questionCount: data.questions?.length || 0,
       createdAt: data.createdAt?.toMillis?.() || data.createdAt || Date.now(),
       evaluationStatus: data.evaluationStatus || "pending",

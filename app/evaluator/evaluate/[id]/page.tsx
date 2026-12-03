@@ -14,7 +14,8 @@ import {
 
 type CognitiveLevel = "Remember" | "Understand" | "Apply" | "Analyze" | "Evaluate" | "Create"
 
-const COGNITIVE_LEVELS: CognitiveLevel[] = ["Remember", "Understand", "Apply", "Analyze", "Evaluate", "Create"]
+const COGNITIVE_LEVELS: CognitiveLevel[] = ["Remember", "Understand", "Apply", "Analyze"]
+const LEGACY_LEVELS: CognitiveLevel[] = [...COGNITIVE_LEVELS, "Evaluate", "Create"]
 
 const LEVEL_COLORS: Record<CognitiveLevel, string> = {
   Remember: "#7f9fff", Understand: "#5dade2", Apply: "#58d68d",
@@ -174,6 +175,8 @@ export default function EvaluatePage({ params }: { params: Promise<{ id: string 
     </div>
   )
 
+  const isClassified = quiz.classification?.source === "studi-classifier"
+  const visibleLevels = isClassified ? COGNITIVE_LEVELS : LEGACY_LEVELS
   const currentQuestion = quiz.questions[currentQuestionIndex]
   const currentEval = evaluations[currentQuestionIndex]
   const isLast = currentQuestionIndex === quiz.questions.length - 1
@@ -305,7 +308,7 @@ export default function EvaluatePage({ params }: { params: Promise<{ id: string 
                   color: levelColor, background: `${levelColor}18`, border: `1px solid ${levelColor}30`,
                   borderRadius: 100, padding: "3px 10px",
                 }}>
-                  AI: {currentQuestion.cognitiveLevel || "Not specified"}
+                  {isClassified ? "STUDI" : "Legacy AI"}: {currentQuestion.cognitiveLevel || "Not specified"}
                 </span>
                 <span style={{ fontSize: 11, color: "rgba(255,255,255,0.25)" }}>#{currentQuestion.id}</span>
               </div>
@@ -453,8 +456,8 @@ export default function EvaluatePage({ params }: { params: Promise<{ id: string 
                 <div style={{ fontSize: 11, fontWeight: 700, color: "rgba(255,255,255,0.4)", marginBottom: 7, textTransform: "uppercase", letterSpacing: "0.8px" }}>
                   Your Suggested Level
                 </div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 5 }}>
-                  {COGNITIVE_LEVELS.map(level => {
+                <div style={{ display: "grid", gridTemplateColumns: `repeat(${isClassified ? 2 : 3}, 1fr)`, gap: 5 }}>
+                  {visibleLevels.map(level => {
                     const active = currentEval?.suggestedLevel === level
                     const c = LEVEL_COLORS[level]
                     return (

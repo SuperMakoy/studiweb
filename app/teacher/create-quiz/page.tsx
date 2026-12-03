@@ -14,8 +14,6 @@ const BLOOMS_LEVELS = [
   { id: "understand", label: "Understand", description: "Explain ideas or concepts", color: "#FFD43B", iconBg: "linear-gradient(135deg, #FFD43B, #FFE066)" },
   { id: "apply", label: "Apply", description: "Use information in new situations", color: "#CED4DA", iconBg: "linear-gradient(135deg, #ADB5BD, #CED4DA)" },
   { id: "analyze", label: "Analyze", description: "Draw connections among ideas", color: "#74C0FC", iconBg: "linear-gradient(135deg, #74C0FC, #A5D8FF)" },
-  { id: "evaluate", label: "Evaluate", description: "Justify a decision or course of action", color: "#FFB347", iconBg: "linear-gradient(135deg, #FFB347, #FFCC80)" },
-  { id: "create", label: "Create", description: "Produce new or original work", color: "#FFD93D", iconBg: "linear-gradient(135deg, #FFD93D, #FFE66D)" },
 ]
 
 // Mock generated questions
@@ -75,13 +73,13 @@ const MOCK_QUESTIONS = [
   {
     id: "5",
     number: 5,
-    level: "evaluate",
-    question: "Evaluate the effectiveness of UV light detection in identifying counterfeit Philippine currency.",
+    level: "apply",
+    question: "A cashier suspects a banknote is counterfeit. How should the cashier use a UV lamp to check it?",
     options: [
-      "Highly effective as the sole method",
-      "Effective when combined with other detection methods",
-      "Not effective at all",
-      "Only works on new bills"
+      "Check the banknote only by its color",
+      "Inspect the UV-reactive security features and compare with a genuine note",
+      "Ignore the security features",
+      "Use the lamp to measure the size of the banknote"
     ],
     correct: 1,
   },
@@ -478,7 +476,7 @@ export default function CreateQuizPage() {
                     Bloom&apos;s Taxonomy Levels
                   </label>
                   <p style={{ fontSize: 13, color: "rgba(255,255,255,0.35)", marginBottom: 14 }}>
-                    Select which cognitive levels to include in your quiz
+                    Select cognitive levels (static prototype)
                   </p>
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 10 }}>
                     {BLOOMS_LEVELS.map(level => {
@@ -514,8 +512,6 @@ export default function CreateQuizPage() {
                             {level.id === "understand" && <span style={{ fontSize: 14 }}>💡</span>}
                             {level.id === "apply" && <span style={{ fontSize: 14 }}>🔧</span>}
                             {level.id === "analyze" && <span style={{ fontSize: 14 }}>🔍</span>}
-                            {level.id === "evaluate" && <span style={{ fontSize: 14 }}>⚖️</span>}
-                            {level.id === "create" && <span style={{ fontSize: 14 }}>✨</span>}
                           </div>
                           {/* Text */}
                           <div style={{ flex: 1, minWidth: 0 }}>

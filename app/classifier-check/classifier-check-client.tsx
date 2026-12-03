@@ -21,8 +21,8 @@ export default function ClassifierCheck(){
   }
   return <main className="mx-auto max-w-3xl space-y-5 p-6">
     <h1 className="text-2xl font-bold">STUDI classifier deployment check</h1>
-    <p>Designated testing account only. Runs four fixed question stems against the configured private model. No quiz or file changes. Each attempt consumes one of ten permanent pilot reservations.</p>
-    {user?<button className="rounded-md bg-indigo-700 px-4 py-3 font-semibold text-white disabled:opacity-50" disabled={busy} onClick={run}>{busy?"Running CPU inference…":"Run classifier smoke test"}</button>:<p>Sign in to your testing account first, then return here.</p>}
+    <p>Designated testing account only. Runs 20 fixed validation questions (five per cognitive level) against the verified v2a-uint8 model. Pass refers to agreement with the Colab reference, not perfect classification accuracy. No quiz or file changes. Each attempt consumes one of ten permanent pilot reservations.</p>
+    {user?<button className="rounded-md bg-indigo-700 px-4 py-3 font-semibold text-white disabled:opacity-50" disabled={busy} onClick={run}>{busy?"Running CPU inference…":"Run 20-question parity check"}</button>:<p>Sign in to your testing account first, then return here.</p>}
     {result&&<pre className="overflow-auto whitespace-pre-wrap break-words rounded-md border p-4 text-sm" role="status">{result}</pre>}
   </main>
 }

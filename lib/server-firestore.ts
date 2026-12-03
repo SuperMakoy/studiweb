@@ -1,5 +1,6 @@
 import "server-only"
-import { createHash } from "node:crypto"
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto"
+import { alignmentWrite, alignmentReport, ALIGNMENT_PATH } from "./classifier/alignment-monitor.mjs"
 
 export class BackendError extends Error {
   constructor(public readonly status: number, message: string) {
@@ -14,7 +15,7 @@ export function isDocumentId(value: unknown): value is string {
 }
 
 // Preview-only until a separate production workload identity is provisioned.
-export async function studentBackend(request: Request) {
+function testingConfig() {
   const project = process.env.GCP_PROJECT_ID
   const number = process.env.GCP_PROJECT_NUMBER
   const pool = process.env.GCP_WORKLOAD_IDENTITY_POOL_ID
@@ -28,33 +29,11 @@ export async function studentBackend(request: Request) {
     throw new BackendError(503, "Testing backend configuration unavailable")
   }
 
-  const header = request.headers.get("authorization") || ""
-  const token = header.startsWith("Bearer ") ? header.slice(7) : ""
-  const parts = token.split(".")
-  if (!token || token.length > 8192 || parts.length !== 3) {
-    throw new BackendError(401, "Please sign in to STUDI")
-  }
-  let claims: { aud?: string; iss?: string; sub?: string }
-  try {
-    claims = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"))
-  } catch {
-    throw new BackendError(401, "Invalid student session")
-  }
-  if (!claims || claims.aud !== project || claims.iss !== `https://securetoken.google.com/${project}` ||
-      !isDocumentId(claims.sub)) throw new BackendError(401, "Invalid student session")
+  return {project,number,pool,provider,account,apiKey}
+}
 
-  // Claims alone are not trusted. Firebase validates the ID token.
-  const lookup = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ idToken: token }), cache: "no-store", signal: AbortSignal.timeout(10000),
-  })
-  if (!lookup.ok) throw new BackendError(lookup.status >= 500 ? 502 : 401, "Student authentication failed")
-  const identity = await lookup.json()
-  const uid = identity.users?.[0]?.localId
-  if (!isDocumentId(uid) || uid !== claims.sub || identity.users?.[0]?.disabled) {
-    throw new BackendError(401, "Invalid student session")
-  }
-
+async function firestoreAccess(request: Request, config: ReturnType<typeof testingConfig>) {
+  const {project,number,pool,provider,account}=config
   const oidc = request.headers.get("x-vercel-oidc-token")
   if (!oidc) throw new BackendError(503, "Vercel identity unavailable")
   const sts = await fetch("https://sts.googleapis.com/v1/token", {
@@ -84,6 +63,41 @@ export async function studentBackend(request: Request) {
 
   const root = `https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents`
   const headers = { Authorization: `Bearer ${temporary.accessToken}` }
+  return {root,headers}
+}
+
+export async function studentBackend(request: Request) {
+  const config=testingConfig()
+  const {project,apiKey}=config
+
+  const header = request.headers.get("authorization") || ""
+  const token = header.startsWith("Bearer ") ? header.slice(7) : ""
+  const parts = token.split(".")
+  if (!token || token.length > 8192 || parts.length !== 3) {
+    throw new BackendError(401, "Please sign in to STUDI")
+  }
+  let claims: { aud?: string; iss?: string; sub?: string }
+  try {
+    claims = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"))
+  } catch {
+    throw new BackendError(401, "Invalid student session")
+  }
+  if (!claims || claims.aud !== project || claims.iss !== `https://securetoken.google.com/${project}` ||
+      !isDocumentId(claims.sub)) throw new BackendError(401, "Invalid student session")
+
+  // Claims alone are not trusted. Firebase validates the ID token.
+  const lookup = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ idToken: token }), cache: "no-store", signal: AbortSignal.timeout(10000),
+  })
+  if (!lookup.ok) throw new BackendError(lookup.status >= 500 ? 502 : 401, "Student authentication failed")
+  const identity = await lookup.json()
+  const uid = identity.users?.[0]?.localId
+  if (!isDocumentId(uid) || uid !== claims.sub || identity.users?.[0]?.disabled) {
+    throw new BackendError(401, "Invalid student session")
+  }
+
+  const {root,headers}=await firestoreAccess(request,config)
   function quotaStore(prefix: string) {
       const database = `projects/${project}/databases/(default)/documents/`
       const checked = (id: string) => {
@@ -189,13 +203,35 @@ export async function studentBackend(request: Request) {
         createdAt: { timestampValue: new Date().toISOString() },
         evaluationStatus: encodeValue("pending"),
       }
-      const response = await fetch(`${root}/generatedQuizzes`, {
+      if(process.env.VERCEL_GIT_COMMIT_REF!=="studi-adviser-demo"||!input.classification)throw new BackendError(503,"Classified quiz save unavailable")
+      const database=`projects/${project}/databases/(default)/documents`
+      const writes=[{update:{name:database+"/generatedQuizzes/"+randomUUID(),fields},currentDocument:{exists:false}},alignmentWrite(database,input)]
+      const response = await fetch(root+":commit", {
         method: "POST", headers: { ...headers, "Content-Type": "application/json" },
-        body: JSON.stringify({ fields }), cache: "no-store", signal: AbortSignal.timeout(10000),
+        body: JSON.stringify({ writes }), cache: "no-store", signal: AbortSignal.timeout(10000),
       })
       if (!response.ok) throw new BackendError(502, "Quiz record could not be saved")
     },
   }
+}
+
+// Administrator can read only the fixed aggregate document after authentication.
+export async function readAdminAlignment(request: Request) {
+  if(process.env.VERCEL_ENV!=="preview"||process.env.VERCEL_GIT_COMMIT_REF!=="studi-adviser-demo"||
+     process.env.GCP_PROJECT_ID!=="studi-testing"||process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID!=="studi-testing")
+    throw new BackendError(404,"Admin dashboard unavailable")
+  const code=process.env.STUDI_ADMIN_CODE
+  if(!code||code.length<8||code.length>256)throw new BackendError(503,"Admin access code not configured")
+  const header=request.headers.get("authorization")||""
+  const supplied=header.startsWith("Bearer ")?header.slice(7):""
+  const hash=(s:string)=>createHash("sha256").update(s).digest()
+  if(!supplied||supplied.length>256||!timingSafeEqual(hash(supplied),hash(code)))throw new BackendError(401,"Incorrect access code")
+  const {root,headers}=await firestoreAccess(request,testingConfig())
+  const response=await fetch(root+"/"+ALIGNMENT_PATH,{headers,cache:"no-store",signal:AbortSignal.timeout(10000)})
+  if(response.status===404)return {...alignmentReport(null),updatedAt:null}
+  if(!response.ok)throw new BackendError(502,"Alignment analytics unavailable")
+  const data=await response.json()
+  return {...alignmentReport(data.fields),updatedAt:data.updateTime||null}
 }
 
 function encodeValue(value: unknown): Record<string, unknown> {

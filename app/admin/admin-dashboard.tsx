@@ -1,5 +1,6 @@
 "use client"
 import {useRef,useState,type FormEvent} from "react"
+import AlignmentMonitor from "./alignment-monitor"
 type Report={
  startDate:string;endDate:string;storageStart:string;
  reported:{classA:number;classB:number;unclassified:number;total:number;objects:number;pendingUploads:number};
@@ -76,6 +77,7 @@ export default function AdminDashboard(){
       <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-lg border border-white/10 p-4"><p className="text-sm text-slate-400">Reported objects</p><p className="text-xl font-semibold">{fmt(report.reported.objects)}</p></div><div className="rounded-lg border border-white/10 p-4"><p className="text-sm text-slate-400">Pending multipart uploads</p><p className="text-xl font-semibold">{fmt(report.reported.pendingUploads)}</p></div></div>
       <p className="text-xs text-slate-400">Queried through {new Date(report.endDate).toLocaleString()}. Unknown request types count against both safety ceilings. Analytics may lag or be sampled.</p>
     </>}
+    <AlignmentMonitor code={code} onUnauthorized={logout}/>
     <section className="rounded-xl border border-white/10 p-4 text-sm space-y-2"><p>Student R2 uploads: <strong>{process.env.NEXT_PUBLIC_STUDI_R2_FILES_ENABLED === "true" ? "Testing pilot configured" : "Not enabled"}</strong></p><p className="text-slate-400">Testing pilot: 3 MB per file, 20 MB per account, 100 MB total; lifetime limits of 500 write/delete and 2,000 read attempts. The pilot expires seven days after first upload. For immediate emergency shutdown revoke the bucket token; for future deployments set the pilot flag false.</p><a className="text-indigo-300 underline" href="https://dash.cloudflare.com/" target="_blank" rel="noreferrer">Cloudflare dashboard — actual billing</a></section>
    </>}
   </div>

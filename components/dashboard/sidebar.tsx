@@ -4,7 +4,7 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { auth } from "@/lib/firebase"
 import { useState, useEffect } from "react"
-import { getUserFiles, getQuizHistory } from "@/lib/file-service"
+import { getUserFiles, getQuizHistory, STUDENT_ACTIVITY_CHANGED } from "@/lib/file-service"
 import { useAuth } from "@/hooks/use-auth"
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -70,29 +70,60 @@ function FileTreeItem({ file, active }: { file: RecentFile; active: boolean }) {
 export default function Sidebar() {
   const pathname = usePathname()
   const router = useRouter()
-  const { user } = useAuth()
+  const { user, loading: authLoading } = useAuth()
+  const uid = user?.uid
   const [filesOpen, setFilesOpen] = useState(true)
   const [allFiles, setAllFiles] = useState<RecentFile[]>([])
   const [loadingFiles, setLoadingFiles] = useState(true)
   const [quizCount, setQuizCount] = useState<number | null>(null)
 
+  const [activityError, setActivityError] = useState(false)
   useEffect(() => {
-    getUserFiles()
-      .then((files) => {
-        const sorted = [...files].sort((a, b) => {
-          const ta = (a as any).lastModified?.getTime?.() ?? (a as any).uploadedAt?.getTime?.() ?? 0
-          const tb = (b as any).lastModified?.getTime?.() ?? (b as any).uploadedAt?.getTime?.() ?? 0
-          return tb - ta
-        })
-        setAllFiles(sorted)
-      })
-      .catch(() => setAllFiles([]))
-      .finally(() => setLoadingFiles(false))
+    if (authLoading) return
+    if (!uid) {
+      setAllFiles([])
+      setQuizCount(null)
+      setLoadingFiles(false)
+      setActivityError(false)
+      return
+    }
+    let disposed = false
+    let sequence = 0
+    setAllFiles([])
+    setQuizCount(null)
+    setLoadingFiles(true)
+    setActivityError(false)
 
-    getQuizHistory()
-      .then((history) => setQuizCount(history.length))
-      .catch(() => setQuizCount(0))
-  }, [])
+    async function refresh() {
+      const request = ++sequence
+      try {
+        const files = await getUserFiles()
+        if (disposed || request !== sequence || auth.currentUser?.uid !== uid) return
+        const history = await getQuizHistory(files)
+        if (disposed || request !== sequence || auth.currentUser?.uid !== uid) return
+        setAllFiles([...files].sort((a, b) =>
+          (b.lastModified ?? b.uploadedAt).getTime() - (a.lastModified ?? a.uploadedAt).getTime()
+        ))
+        setQuizCount(history.length)
+        setActivityError(false)
+      } catch {
+        if (!disposed && request === sequence && auth.currentUser?.uid === uid) {
+          setActivityError(true)
+        }
+      } finally {
+        if (!disposed && request === sequence && auth.currentUser?.uid === uid) setLoadingFiles(false)
+      }
+    }
+    const onChange = (event: Event) => {
+      if ((event as CustomEvent<string>).detail === uid) void refresh()
+    }
+    window.addEventListener(STUDENT_ACTIVITY_CHANGED, onChange)
+    void refresh()
+    return () => {
+      disposed = true
+      window.removeEventListener(STUDENT_ACTIVITY_CHANGED, onChange)
+    }
+  }, [uid, authLoading])
 
   const fileLibActive = pathname === "/file-library" || pathname.startsWith("/file-library/")
   const activeFileId = pathname.startsWith("/file-library/") ? pathname.split("/file-library/")[1] : null
@@ -235,6 +266,8 @@ export default function Sidebar() {
                     [78, 92, 58, 85].map((w, i) => (
                       <div key={i} className="skel" style={{ height: 24, borderRadius: 6, background: "rgba(255,255,255,0.06)", margin: "1px 6px 1px 10px", width: `${w}%` }} />
                     ))
+                  ) : activityError ? (
+                    <div style={{ padding: "5px 8px 5px 18px", fontSize: 11, color: "rgba(255,255,255,0.4)" }}>Files unavailable</div>
                   ) : allFiles.length === 0 ? (
                     <div style={{ padding: "5px 8px 5px 18px", fontSize: 11, color: "rgba(255,255,255,0.18)", fontStyle: "italic" }}>
                       No files yet
@@ -282,14 +315,14 @@ export default function Sidebar() {
             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
               <div style={{ textAlign: "center" }}>
                 <div style={{ fontFamily: "'Syne', sans-serif", fontSize: 18, fontWeight: 800, color: "#7f9fff" }}>
-                  {allFiles.length}
+                  {loadingFiles || activityError ? "—" : allFiles.length}
                 </div>
                 <div style={{ fontSize: 9, color: "rgba(255,255,255,0.3)", textTransform: "uppercase", letterSpacing: ".8px", marginTop: 1 }}>Files</div>
               </div>
               <div style={{ width: 1, background: "rgba(255,255,255,0.06)" }} />
               <div style={{ textAlign: "center" }}>
                 <div style={{ fontFamily: "'Syne', sans-serif", fontSize: 18, fontWeight: 800, color: "#58d68d" }}>
-                  {quizCount === null ? "—" : quizCount}
+                  {loadingFiles || activityError || quizCount === null ? "—" : quizCount}
                 </div>
                 <div style={{ fontSize: 9, color: "rgba(255,255,255,0.3)", textTransform: "uppercase", letterSpacing: ".8px", marginTop: 1 }}>Quizzes</div>
               </div>

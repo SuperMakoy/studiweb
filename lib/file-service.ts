@@ -76,6 +76,11 @@ export interface QuizHistory {
   completedAt: Date
 }
 
+export const STUDENT_ACTIVITY_CHANGED = "studi:student-activity-changed"
+function notifyStudentActivity(uid: string) {
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(STUDENT_ACTIVITY_CHANGED, { detail: uid }))
+}
+
 export async function uploadStudyFile(file: File): Promise<StudyFile> {
   const user = auth.currentUser
   if (!user) throw new Error("User not authenticated")
@@ -85,6 +90,7 @@ export async function uploadStudyFile(file: File): Promise<StudyFile> {
       const form = new FormData()
       form.append("file", file)
       const saved = await r2Request("POST", undefined, form)
+      notifyStudentActivity(user.uid)
       return { id: saved.id, userId: user.uid, fileName: saved.fileName, displayName: saved.fileName,
         fileSize: saved.fileSize, fileType: saved.fileType, storageProvider: "r2", fileData: "", uploadedAt: new Date() }
     }
@@ -102,6 +108,7 @@ export async function uploadStudyFile(file: File): Promise<StudyFile> {
       lastModified: Timestamp.now(),
     })
 
+    notifyStudentActivity(user.uid)
     return {
       id: fileRef.id,
       userId: user.uid,
@@ -163,6 +170,7 @@ export async function deleteStudyFile(fileId: string): Promise<void> {
     // Then delete the file
     const fileDoc = doc(db, "users", user.uid, "files", fileId)
     await deleteDoc(fileDoc)
+    notifyStudentActivity(user.uid)
   } catch (error) {
     console.error("Error deleting study file:", error)
     throw error
@@ -187,7 +195,9 @@ export async function deleteMultipleFiles(fileIds: string[]): Promise<void> {
       const fileDoc = doc(db, "users", user.uid, "files", fileId)
       await deleteDoc(fileDoc)
     }
+    notifyStudentActivity(user.uid)
   } catch (error) {
+    notifyStudentActivity(user.uid)
     console.error("Error deleting multiple files:", error)
     throw error
   }
@@ -281,6 +291,7 @@ export async function saveQuizResult(
       completedAt: Timestamp.now(),
     })
 
+    notifyStudentActivity(user.uid)
     return {
       id: historyRef.id,
       userId: user.uid,
@@ -300,7 +311,7 @@ export async function saveQuizResult(
   }
 }
 
-export async function getQuizHistory(): Promise<QuizHistory[]> {
+export async function getQuizHistory(knownFiles?: StudyFile[]): Promise<QuizHistory[]> {
   const user = auth.currentUser
   if (!user) throw new Error("User not authenticated")
 
@@ -308,7 +319,7 @@ export async function getQuizHistory(): Promise<QuizHistory[]> {
     const q = query(collection(db, "users", user.uid, "quizHistory"))
     const querySnapshot = await getDocs(q)
 
-    const allFiles = await getUserFiles()
+    const allFiles = knownFiles ?? await getUserFiles()
     const validFileIds = new Set(allFiles.map((f) => f.id))
 
     // Get today's date at midnight
@@ -446,6 +457,7 @@ export async function updateFileDisplayName(fileId: string, displayName: string)
       displayName: displayName,
       lastModified: Timestamp.now(),
     })
+    notifyStudentActivity(user.uid)
   } catch (error) {
     console.error("Error updating file display name:", error)
     throw error

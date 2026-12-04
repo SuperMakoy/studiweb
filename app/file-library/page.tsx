@@ -3,8 +3,8 @@
 import Link from "next/link"
 import StudentBreadcrumb from "@/components/dashboard/student-breadcrumb"
 import TouchFileDrag from "@/components/file-library/touch-file-drag"
-import SmartFileSearch from "@/components/search/smart-file-search"
-import { groupLibraryFiles, libraryFileType, librarySize, sortLibraryItems } from "@/lib/library-view.mjs"
+import { Search, X } from "lucide-react"
+import { groupLibraryFiles, libraryFileType, librarySize, sortLibraryItems, searchLibrary } from "@/lib/library-view.mjs"
 import { useState, useEffect, useRef, Fragment, type DragEvent } from "react"
 import { 
   getUserFiles, 
@@ -174,7 +174,8 @@ export default function FileLibraryPage() {
   const { user, loading } = useAuth()
   const [files, setFiles] = useState<StudyFile[]>([])
   const [isLoading, setIsLoading] = useState(true)
-  const [filteredFiles, setFilteredFiles] = useState<StudyFile[]>([])
+  const [searchQuery, setSearchQuery] = useState("")
+  const [searchCollapsed, setSearchCollapsed] = useState<Set<string>>(new Set())
   const [selectedFiles, setSelectedFiles] = useState<Set<string>>(new Set())
   const [isDeleting, setIsDeleting] = useState(false)
   const [isMoving, setIsMoving] = useState(false)
@@ -199,12 +200,12 @@ export default function FileLibraryPage() {
           getUserFolders(),
         ])
         setFiles(userFiles)
-        setFilteredFiles(userFiles)
+
         setFolders(userFolders)
       } catch (error) {
         console.error("Error loading files and folders:", error)
         setFiles([])
-        setFilteredFiles([])
+
         setFolders([])
       } finally {
         setIsLoading(false)
@@ -221,11 +222,14 @@ export default function FileLibraryPage() {
     }
   }, [showUploadTrigger])
 
-  const handleSearchChange = (fileName: string) => {
-    const filtered = fileName.trim()
-      ? files.filter((f) => (f.displayName || f.fileName).toLowerCase().includes(fileName.toLowerCase()) || f.fileName.toLowerCase().includes(fileName.toLowerCase()))
-      : files
-    setFilteredFiles(filtered)
+  const searching = searchQuery.trim().length > 0
+  const {files: filteredFiles, folders: visibleFolders} = searchLibrary(files, folders, searchQuery)
+  const visibleExpanded = searching ? new Set(visibleFolders.filter(folder=>!searchCollapsed.has(folder.id)).map(folder=>folder.id)) : expandedFolders
+
+  const handleSearchChange = (value:string) => {
+    setSearchQuery(value)
+    setSearchCollapsed(new Set())
+    setSelectedFiles(new Set())
   }
 
   const handleSelectAll = (checked: boolean) => {
@@ -246,7 +250,7 @@ export default function FileLibraryPage() {
       await deleteMultipleFiles(Array.from(selectedFiles))
       const updatedFiles = files.filter((f) => !selectedFiles.has(f.id))
       setFiles(updatedFiles)
-      setFilteredFiles(updatedFiles)
+
       setSelectedFiles(new Set())
     } catch (error) {
       console.error("Error deleting files:", error)
@@ -261,7 +265,7 @@ export default function FileLibraryPage() {
       (a.displayName || a.fileName).localeCompare(b.displayName || b.fileName)
     )
     setFiles(updatedFiles)
-    setFilteredFiles(updatedFiles)
+
   }
 
   const handleCreateFolder = async () => {
@@ -285,7 +289,7 @@ export default function FileLibraryPage() {
       // Refresh files to update their folderId
       const userFiles = await getUserFiles()
       setFiles(userFiles)
-      setFilteredFiles(userFiles)
+
       setExpandedFolders(prev => {
         const next = new Set(prev)
         next.delete(folderId)
@@ -306,9 +310,6 @@ export default function FileLibraryPage() {
       setFiles(prevFiles => prevFiles.map(f => 
         f.id === fileId ? { ...f, folderId, lastModified: new Date() } : f
       ))
-      setFilteredFiles(prevFiles => prevFiles.map(f => 
-        f.id === fileId ? { ...f, folderId, lastModified: new Date() } : f
-      ))
     } catch (error) {
       console.error("Error moving file:", error)
       alert("Failed to move file")
@@ -317,11 +318,15 @@ export default function FileLibraryPage() {
     }
   }
 
-  const {root: rootFiles, groups: folderGroups} = groupLibraryFiles(filteredFiles, folders)
+  const {root: rootFiles, groups: folderGroups} = groupLibraryFiles(filteredFiles, visibleFolders)
   const getFilesInFolderLocal = (folderId: string) => folderGroups.get(folderId) || []
   const getRootFiles = () => rootFiles
 
   const toggleFolderExpand = (folderId: string) => {
+    if (searching) {
+      setSearchCollapsed(previous=>{const next=new Set(previous);if(next.has(folderId))next.delete(folderId);else next.add(folderId);return next})
+      return
+    }
     const newExpanded = new Set(expandedFolders)
     newExpanded.has(folderId) ? newExpanded.delete(folderId) : newExpanded.add(folderId)
     setExpandedFolders(newExpanded)
@@ -471,6 +476,9 @@ export default function FileLibraryPage() {
         .fl-search-wrap input::placeholder { color: rgba(255,255,255,0.25); }
         .fl-search-wrap input:focus { border-color: #5B6EE8; }
 
+        .fl-clear-search { position:absolute; right:3px; top:50%; transform:translateY(-50%); width:30px; height:30px; display:flex; align-items:center; justify-content:center; background:transparent; border:0; color:#9baeff; border-radius:50%; cursor:pointer; }
+        .fl-clear-search:hover,.fl-clear-search:focus-visible { background:rgba(91,110,232,.18); }
+        .fl-search-wrap:has(.fl-clear-search) input { padding-right:34px !important; }
         /* create folder input */
         .fl-folder-input {
           background: rgba(255,255,255,0.06);
@@ -529,7 +537,7 @@ export default function FileLibraryPage() {
                 File Library
               </h1>
               <p style={{ fontSize:12, color:"rgba(255,255,255,0.35)", margin:"2px 0 0" }}>
-                {filteredFiles.length} file{filteredFiles.length !== 1 ? "s" : ""}
+                {searching ? `${filteredFiles.length} of ${files.length} files` : `${files.length} file${files.length !== 1 ? "s" : ""}`}
               </p>
             </div>
 
@@ -584,7 +592,9 @@ export default function FileLibraryPage() {
 
               {/* Search */}
               <div className="fl-search-wrap" style={{ position:"relative", minWidth:200 }}>
-                <SmartFileSearch files={files} onSelectFileName={handleSearchChange} placeholder="Search files" />
+                <Search className="smart-file-search-icon" aria-hidden="true" style={{position:"absolute",left:12,top:"50%",transform:"translateY(-50%)",color:"rgba(255,255,255,.45)"}}/>
+                <input type="text" value={searchQuery} onChange={e=>handleSearchChange(e.target.value)} placeholder="Search files" aria-label="Search files and folders" onKeyDown={e=>{if(e.key==="Escape")handleSearchChange("")}} style={{paddingRight:searchQuery?36:12}}/>
+                {searchQuery && <button type="button" className="fl-clear-search" aria-label="Clear search" title="Clear search" onClick={()=>handleSearchChange("")}><X size={15}/></button>}
               </div>
 
               {/* Hidden FileUploadButton — triggered programmatically */}
@@ -653,26 +663,28 @@ export default function FileLibraryPage() {
           {/* ── Main content ── */}
           <div className="fl-library-content" style={{ flex:1, overflowY:"auto", padding:"24px 28px" }}>
 
-            {!isLoading && folders.length>0 && <p className="fl-touch-hint" style={{display:"none",fontSize:11,color:"rgba(255,255,255,0.45)",margin:"0 0 12px"}}>Drag the dotted grip to a folder or root files. You can also select a file and use Move to.</p>}
+            {!isLoading && !searching && folders.length>0 && <p className="fl-touch-hint" style={{display:"none",fontSize:11,color:"rgba(255,255,255,0.45)",margin:"0 0 12px"}}>Drag the dotted grip to a folder or root files. You can also select a file and use Move to.</p>}
             {isLoading ? (
               <div style={{ display:"flex", alignItems:"center", justifyContent:"center", height:200, color:"rgba(255,255,255,0.35)", fontSize:14 }}>
                 Loading files…
               </div>
+            ) : searching && filteredFiles.length===0 && visibleFolders.length===0 ? (
+              <div role="status" style={{textAlign:"center",padding:"48px 12px",color:"rgba(255,255,255,.55)",fontSize:13}}>No matching files or folders.<br/><button type="button" onClick={()=>handleSearchChange("")} style={{marginTop:12,color:"#9baeff",background:"transparent",border:0,cursor:"pointer",font:"inherit"}}>Clear search</button></div>
             ) : viewMode === "details" ? (
-              <FileDetailsView files={filteredFiles} folders={folders} selectedFiles={selectedFiles} expandedFolders={expandedFolders}
+              <FileDetailsView files={filteredFiles} folders={visibleFolders} selectedFiles={selectedFiles} expandedFolders={visibleExpanded}
                 onToggleSelection={handleToggleFile} onToggleFolder={toggleFolderExpand} onDeleteFolder={handleDeleteFolder}
                 onMove={handleDropOnFolder}/>
             ) : (
               <>
 
                 {/* ── Folders section ── */}
-                {folders.length > 0 && (
+                {visibleFolders.length > 0 && (
                   <div style={{ marginBottom:32 }}>
                     <div style={{ fontSize:10, fontWeight:700, color:"rgba(255,255,255,0.3)", textTransform:"uppercase", letterSpacing:"1.5px", marginBottom:14 }}>
-                      Folders ({folders.length})
+                      Folders ({visibleFolders.length})
                     </div>
-                    <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(130px, 1fr))", gap:12, marginBottom: expandedFolders.size > 0 ? 20 : 0 }}>
-                      {folders.map((folder) => {
+                    <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(130px, 1fr))", gap:12, marginBottom: visibleExpanded.size > 0 ? 20 : 0 }}>
+                      {visibleFolders.map((folder) => {
                         const folderFileCount = getFilesInFolderLocal(folder.id).length
                         const isDragOver = dragOverFolderId === folder.id
                         return (
@@ -732,7 +744,7 @@ export default function FileLibraryPage() {
                               display:"flex", alignItems:"center", gap:3,
                             }}>
                               <svg width="10" height="10" viewBox="0 0 10 10" fill="none"
-                                style={{ transform: expandedFolders.has(folder.id) ? "rotate(180deg)" : "rotate(0deg)", transition:"transform .2s" }}>
+                                style={{ transform: visibleExpanded.has(folder.id) ? "rotate(180deg)" : "rotate(0deg)", transition:"transform .2s" }}>
                                 <path d="M2 3.5l3 3 3-3" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
                               </svg>
                             </div>
@@ -742,9 +754,9 @@ export default function FileLibraryPage() {
                     </div>
 
                     {/* Expanded folder contents */}
-                    {folders.map((folder) => {
+                    {visibleFolders.map((folder) => {
                       const folderFiles = getFilesInFolderLocal(folder.id)
-                      return expandedFolders.has(folder.id) && folderFiles.length > 0 ? (
+                      return visibleExpanded.has(folder.id) && folderFiles.length > 0 ? (
                         <div key={`expanded-${folder.id}`} style={{ marginBottom:20 }}>
                           <div style={{ fontSize:11, fontWeight:600, color:"rgba(255,255,255,0.4)", marginBottom:10, display:"flex", alignItems:"center", gap:6 }}>
                             <FolderIcon size={14} color={folder.color} />
@@ -755,7 +767,7 @@ export default function FileLibraryPage() {
                             selectedFiles={selectedFiles} 
                             onToggleSelection={handleToggleFile}
                             onDragStart={(fileId) => fileId}
-                            onTouchMove={folders.length>0 ? handleDropOnFolder : undefined}
+                            onTouchMove={visibleFolders.length>0 ? handleDropOnFolder : undefined}
                           />
                         </div>
                       ) : null
@@ -768,7 +780,7 @@ export default function FileLibraryPage() {
                   const rootFiles = getRootFiles()
                   const totalFiles = filteredFiles.length
                   
-                  if (totalFiles === 0 && folders.length === 0) {
+                  if (totalFiles === 0 && visibleFolders.length === 0) {
                     return (
                       <div style={{ display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", height:300, gap:16, color:"rgba(255,255,255,0.3)" }}>
                         <svg width="48" height="48" viewBox="0 0 48 48" fill="none" opacity="0.4">
@@ -780,7 +792,7 @@ export default function FileLibraryPage() {
                     )
                   }
                   
-                  if (rootFiles.length === 0 && folders.length === 0) return null
+                  if (rootFiles.length === 0 && visibleFolders.length === 0) return null
                   
                   return (
                     <div
@@ -801,7 +813,7 @@ export default function FileLibraryPage() {
                         transition: "all .2s",
                       }}
                     >
-                      {folders.length > 0 && (
+                      {visibleFolders.length > 0 && (
                         <div style={{ fontSize:10, fontWeight:700, color:"rgba(255,255,255,0.3)", textTransform:"uppercase", letterSpacing:"1.5px", marginBottom:14 }}>
                           Files ({rootFiles.length}){rootFiles.length===0?" · Drop files here":""}
                         </div>
@@ -811,7 +823,7 @@ export default function FileLibraryPage() {
                         selectedFiles={selectedFiles}
                         onToggleSelection={handleToggleFile}
                         onDragStart={(fileId) => fileId}
-                            onTouchMove={folders.length>0 ? handleDropOnFolder : undefined}
+                            onTouchMove={visibleFolders.length>0 ? handleDropOnFolder : undefined}
                       />
                     </div>
                   )

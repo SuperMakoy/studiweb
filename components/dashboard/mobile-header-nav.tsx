@@ -1,12 +1,11 @@
 "use client"
 
 import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
-import { auth } from "@/lib/firebase"
+import { usePathname } from "next/navigation"
+import { logoutStudent } from "@/lib/student-session"
 
 export default function MobileHeaderNav() {
   const pathname = usePathname()
-  const router = useRouter()
 
   const navItems = [
     {
@@ -46,8 +45,7 @@ export default function MobileHeaderNav() {
 
   const handleLogout = async () => {
     try {
-      await auth.signOut()
-      router.push("/")
+      await logoutStudent()
     } catch (error) {
       console.error("Error logging out:", error)
     }

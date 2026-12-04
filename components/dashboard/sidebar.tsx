@@ -1,7 +1,8 @@
 "use client"
 
 import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
+import { usePathname } from "next/navigation"
+import { logoutStudent } from "@/lib/student-session"
 import { auth } from "@/lib/firebase"
 import { useState, useEffect } from "react"
 import { getUserFiles, getUserFolders, STUDENT_ACTIVITY_CHANGED, type Folder } from "@/lib/file-service"
@@ -71,7 +72,6 @@ function FileTreeItem({ file, active }: { file: RecentFile; active: boolean }) {
 // ─── Main Sidebar ─────────────────────────────────────────────────────────────
 export default function Sidebar() {
   const pathname = usePathname()
-  const router = useRouter()
   const { user, loading: authLoading } = useAuth()
   const uid = user?.uid
   const [filesOpen, setFilesOpen] = useState(true)
@@ -139,8 +139,7 @@ export default function Sidebar() {
   })
 
   const handleLogout = async () => {
-    await auth.signOut()
-    router.push("/")
+    await logoutStudent()
   }
 
   // Derive display name and avatar initial from real auth user

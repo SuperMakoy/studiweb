@@ -1,7 +1,6 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { useRouter } from "next/navigation"
 import { updateProfile } from "firebase/auth"
 import { auth } from "@/lib/firebase"
 import { getAllQuizHistory, getUserFiles, type QuizHistory } from "@/lib/file-service"
@@ -10,7 +9,6 @@ import Sidebar from "@/components/dashboard/sidebar"
 import MobileHeaderNav from "@/components/dashboard/mobile-header-nav"
 
 export default function StudentProfilePage() {
-  const router = useRouter()
   const { user, loading: authLoading } = useAuth()
   const [displayName, setDisplayName] = useState("")
   const [email, setEmail] = useState("")
@@ -23,11 +21,7 @@ export default function StudentProfilePage() {
   const [quizHistory, setQuizHistory] = useState<QuizHistory[]>([])
 
   useEffect(() => {
-    if (authLoading) return
-    if (!user) {
-      router.push("/login")
-      return
-    }
+    if (authLoading || !user) return
 
     setDisplayName(user.displayName || "")
     setEmail(user.email || "")
@@ -62,7 +56,7 @@ export default function StudentProfilePage() {
     }
 
     loadStats()
-  }, [user, authLoading, router])
+  }, [user, authLoading])
 
   const handleNameChange = (v: string) => {
     setDisplayName(v)

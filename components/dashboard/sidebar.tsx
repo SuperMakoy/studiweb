@@ -158,6 +158,8 @@ export default function Sidebar() {
 
         .studi-nav-link:hover { background: rgba(255,255,255,0.05) !important; color: rgba(255,255,255,0.85) !important; }
         .studi-filelib-link:hover { background: rgba(255,255,255,0.05) !important; color: rgba(255,255,255,0.85) !important; }
+        .studi-profile-link:hover, .studi-profile-link:focus-visible { background: rgba(255,255,255,0.05) !important; }
+        .studi-profile-link:focus-visible { outline: 2px solid #7f9fff; outline-offset: 2px; }
 
         .file-tree-scroll { overflow-y: auto; overflow-x: hidden; scrollbar-width: none; -ms-overflow-style: none; }
         .file-tree-scroll::-webkit-scrollbar { display: none; }
@@ -327,14 +329,11 @@ export default function Sidebar() {
 
         {/* ── User + logout ── */}
         <div style={{ marginTop: "auto", padding: "16px 8px", flexShrink: 0 }}>
-          <Link href="/profile" title={displayName} aria-label="Open profile" aria-current={pathname === "/profile" ? "page" : undefined} style={{ textDecoration: "none" }}>
+          <Link href="/profile" title={displayName} aria-label="Open profile" aria-current={pathname === "/profile" ? "page" : undefined} className="studi-profile-link" style={{ display: "block", textDecoration: "none", borderRadius: 10, background: "transparent", marginBottom: 8, transition: "background .2s" }}>
             <div style={{
               display: "flex", alignItems: "center", gap: 10, padding: "10px 12px",
               borderRadius: 10,
-              background: "transparent",
-              marginBottom: 8,
               cursor: "pointer",
-              transition: "all .2s",
             }}>
               {/* Avatar with real initial */}
               <div style={{

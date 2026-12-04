@@ -8,9 +8,10 @@ interface SmartFileSearchProps {
   files: any[]
   onSelectFile?: (fileId: string) => void
   onSelectFileName?: (fileName: string) => void
+  placeholder?: string
 }
 
-export default function SmartFileSearch({ files, onSelectFile, onSelectFileName }: SmartFileSearchProps) {
+export default function SmartFileSearch({ files, onSelectFile, onSelectFileName, placeholder = "Search file to Quiz" }: SmartFileSearchProps) {
   const [searchTerm, setSearchTerm] = React.useState("")
   const [showDropdown, setShowDropdown] = React.useState(false)
 
@@ -36,10 +37,11 @@ export default function SmartFileSearch({ files, onSelectFile, onSelectFileName 
 
   return (
     <div className="relative w-full max-w-md">
-      <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+      <Search aria-hidden="true" className="smart-file-search-icon absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
       <input
         type="text"
-        placeholder="Search file to Quiz"
+        placeholder={placeholder}
+        aria-label={placeholder}
         value={searchTerm}
         onChange={handleSearchChange}
         onFocus={() => searchTerm.length > 0 && setShowDropdown(true)}
@@ -47,7 +49,7 @@ export default function SmartFileSearch({ files, onSelectFile, onSelectFileName 
       />
 
       {showDropdown && searchSuggestions.length > 0 && (
-        <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-300 rounded-lg shadow-lg z-10">
+        <div className="smart-file-search-results absolute top-full left-0 right-0 mt-2 bg-white border border-gray-300 rounded-lg shadow-lg z-10">
           {searchSuggestions.map((file) => (
             <button
               key={file.id}

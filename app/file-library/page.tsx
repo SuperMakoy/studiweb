@@ -420,12 +420,22 @@ export default function FileLibraryPage() {
         .fl-details-table th,.fl-details-table td { padding:10px 12px; border-bottom:1px solid rgba(255,255,255,0.06); }
         .fl-details-table tbody tr:hover { background:rgba(255,255,255,0.04); }
         .fl-details-table tr:last-child td { border-bottom:none; }
-        .fl-details-table button:focus-visible,.fl-details-table a:focus-visible,.fl-view-toggle button:focus-visible { outline:2px solid #7f9fff; outline-offset:2px; }
+        .fl-details-table button:focus-visible,.fl-details-table a:focus-visible,.fl-view-toggle:focus-visible,.fl-select-all:focus-within { outline:2px solid #7f9fff; outline-offset:2px; }
         .fl-detail-name { display:flex; align-items:center; gap:9px; min-width:0; color:#fff; text-decoration:none; }
         .fl-detail-name span:last-child { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
         .fl-detail-meta { white-space:nowrap; color:rgba(255,255,255,0.55); }
         .fl-detail-button { color:inherit; background:transparent; border:none; cursor:pointer; font:inherit; padding:0; text-align:left; }
-        .fl-view-toggle button:hover { color:#fff !important; }
+        .fl-view-toggle,.fl-select-all { position:relative; display:inline-flex; align-items:center; justify-content:center; width:38px; height:38px; flex:0 0 38px; border:1px solid rgba(255,255,255,0.10); border-radius:9px; background:rgba(255,255,255,0.04); color:#b8c4ff; cursor:pointer; transition:background .2s,border-color .2s; }
+        .fl-view-toggle:hover,.fl-select-all:hover { background:rgba(91,110,232,0.18); border-color:rgba(91,110,232,0.3); }
+        .fl-toolbar-tooltip { position:absolute; top:calc(100% + 7px); left:0; z-index:60; padding:6px 9px; border-radius:7px; border:1px solid rgba(255,255,255,0.12); background:#191933; color:#dce2ff; font-size:11px; font-weight:500; line-height:1.3; white-space:nowrap; opacity:0; visibility:hidden; pointer-events:none; transition:opacity .15s; }
+        @media (hover:hover) { .fl-view-toggle:hover .fl-toolbar-tooltip,.fl-select-all:hover .fl-toolbar-tooltip { opacity:1; visibility:visible; } }
+        .fl-view-toggle:focus-visible .fl-toolbar-tooltip,.fl-select-all:has(input:focus-visible) .fl-toolbar-tooltip { opacity:1; visibility:visible; }
+        .fl-selection-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0; }
+        .fl-search-wrap .smart-file-search-icon { pointer-events:none; width:16px; height:16px; }
+        .fl-search-wrap .smart-file-search-results { background:#111129; border-color:rgba(255,255,255,0.12); overflow:hidden; z-index:40; }
+        .fl-search-wrap .smart-file-search-results button { border-color:rgba(255,255,255,0.06); min-width:0; }
+        .fl-search-wrap .smart-file-search-results button:hover { background:rgba(91,110,232,0.15); }
+        .fl-search-wrap .smart-file-search-results p { color:rgba(255,255,255,0.7); overflow-wrap:anywhere; }
         .fl-mobile-scroll-controls,.fl-mobile-move { display:none; }
         @media (max-width:767px) {
           .fl-mobile-scroll-controls { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; color:rgba(255,255,255,0.55); font-size:11px; }
@@ -434,7 +444,11 @@ export default function FileLibraryPage() {
           .fl-library-content { padding:18px 16px !important; min-width:0; }
           .fl-page .fl-topbar { padding:12px 16px !important; }
           .fl-topbar-controls { width:100%; min-width:0; gap:8px !important; }
-          .fl-search-wrap { flex:1; min-width:0 !important; }
+          .fl-search-wrap { flex:1 1 100px; min-width:100px !important; }
+          .fl-search-wrap input { padding-left:34px !important; padding-right:10px !important; font-size:12px !important; }
+          .fl-selection-actions { order:1; flex-basis:100%; }
+          .fl-selection-actions .fl-mobile-move { min-width:0; }
+          .fl-view-toggle,.fl-select-all { width:38px; height:38px; flex-basis:38px; }
         }
         /* checkbox */
         .fl-checkbox { accent-color: #5B6EE8; }
@@ -520,24 +534,26 @@ export default function FileLibraryPage() {
             {/* Right: controls */}
             <div className="fl-topbar-controls" style={{ display:"flex", alignItems:"center", gap:10, flexWrap:"wrap" }}>
 
-              <div className="fl-view-toggle" role="group" aria-label="File view" style={{display:"flex",padding:3,gap:2,background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:9}}>
-                {(["grid","details"] as const).map(mode => <button key={mode} type="button" aria-pressed={viewMode===mode} onClick={()=>changeView(mode)} style={{display:"flex",alignItems:"center",gap:5,padding:"6px 9px",border:0,borderRadius:6,background:viewMode===mode?"rgba(91,110,232,0.22)":"transparent",color:viewMode===mode?"#b8c4ff":"rgba(255,255,255,0.48)",fontSize:12,fontWeight:600,fontFamily:"inherit",cursor:"pointer"}}>
-                  {mode==="grid"?<svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="6" height="6" rx="1"/><rect x="9" y="1" width="6" height="6" rx="1"/><rect x="1" y="9" width="6" height="6" rx="1"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>:<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M2 3h12M2 8h12M2 13h12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>}
-                  {mode==="grid"?"Grid":"Details"}
-                </button>)}
-              </div>
-              {/* Select all */}
-              <label style={{ display:"flex", alignItems:"center", gap:7, cursor:"pointer" }}>
+              <button type="button" className="fl-view-toggle"
+                aria-label={viewMode==="grid"?"Switch to Details view":"Switch to Grid view"}
+                onClick={()=>changeView(viewMode==="grid"?"details":"grid")}>
+                {viewMode==="grid"?<svg width="17" height="17" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="1" y="1" width="6" height="6" rx="1"/><rect x="9" y="1" width="6" height="6" rx="1"/><rect x="1" y="9" width="6" height="6" rx="1"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>:<svg width="17" height="17" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 3h12M2 8h12M2 13h12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>}
+                <span className="fl-toolbar-tooltip" aria-hidden="true">{viewMode==="grid"?"Grid view · Switch to Details":"Details view · Switch to Grid"}</span>
+              </button>
+              {/* Compact Select All control; selection behavior is unchanged. */}
+              <label className="fl-select-all">
                 <input
                   type="checkbox"
                   className="fl-checkbox"
-                  checked={selectedFiles.size === filteredFiles.length && filteredFiles.length > 0}
+                  aria-label="Select all visible files"
+                  checked={selectedFiles.size === filteredFiles.length && filteredFiles.length > 0 && filteredFiles.every(file=>selectedFiles.has(file.id))}
                   onChange={(e) => handleSelectAll(e.target.checked)}
-                  style={{ width:15, height:15, cursor:"pointer" }}
+                  style={{ width:16, height:16, cursor:"pointer", margin:0 }}
                 />
-                <span style={{ fontSize:13, fontWeight:600, color:"rgba(255,255,255,0.5)" }}>Select All</span>
+                <span className="fl-toolbar-tooltip" aria-hidden="true">Select All</span>
               </label>
 
+              {selectedFiles.size>0 && <div className="fl-selection-actions">
               {selectedFiles.size===1 && folders.length>0 && (
                 <select className="fl-mobile-move" aria-label="Move selected file" value="" disabled={isMoving||isDeleting}
                   onChange={e=>{const destination=e.target.value;if(!destination)return;const id=Array.from(selectedFiles)[0];void handleDropOnFolder(destination==="__root__"?null:destination,id)}}>
@@ -562,13 +578,11 @@ export default function FileLibraryPage() {
                 </button>
               )}
 
+              </div>}
+
               {/* Search */}
               <div className="fl-search-wrap" style={{ position:"relative", minWidth:200 }}>
-                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" style={{ position:"absolute", left:12, top:"50%", transform:"translateY(-50%)", opacity:0.4 }}>
-                  <circle cx="6" cy="6" r="4.5" stroke="#fff" strokeWidth="1.3" />
-                  <path d="M9.5 9.5l2.5 2.5" stroke="#fff" strokeWidth="1.3" strokeLinecap="round" />
-                </svg>
-                <SmartFileSearch files={files} onSelectFileName={handleSearchChange} />
+                <SmartFileSearch files={files} onSelectFileName={handleSearchChange} placeholder="Search files" />
               </div>
 
               {/* Hidden FileUploadButton — triggered programmatically */}

@@ -85,13 +85,13 @@ export default function QuizPage() {
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            padding: 24,
+            padding: "56px 24px 24px",
             position: "relative",
             overflow: "hidden",
             fontFamily: "'DM Sans', 'Segoe UI', sans-serif",
           }}
         >
-          <div style={{position:"absolute",top:16,left:16,right:16,zIndex:2}}><StudentBreadcrumb interactive={false} items={[{label:"File Library"},{label:"Quiz"}]}/></div>
+          <div className="studi-quiz-breadcrumb"><StudentBreadcrumb interactive={false} items={[{label:"File Library"},{label:"Quiz"}]}/></div>
           {/* Ambient blobs */}
           <div
             className="qp-blob"
@@ -238,10 +238,12 @@ export default function QuizPage() {
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            padding: 24,
+            padding: "56px 24px 24px",
+            position: "relative",
             fontFamily: "'DM Sans', 'Segoe UI', sans-serif",
           }}
         >
+          <div className="studi-quiz-breadcrumb"><StudentBreadcrumb interactive={false} items={[{label:"File Library"},{label:"Quiz"}]}/></div>
           <div
             style={{
               width: "100%",
@@ -308,10 +310,12 @@ export default function QuizPage() {
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            padding: 24,
+            padding: "56px 24px 24px",
+            position: "relative",
             fontFamily: "'DM Sans', 'Segoe UI', sans-serif",
           }}
         >
+          <div className="studi-quiz-breadcrumb"><StudentBreadcrumb interactive={false} items={[{label:"File Library"},{label:"Quiz"}]}/></div>
           <div
             style={{
               width: "100%",
@@ -383,7 +387,7 @@ export default function QuizPage() {
           overflow: "hidden",
         }}
       >
-        <div style={{position:"absolute",top:16,left:16,right:16,zIndex:2}}><StudentBreadcrumb interactive={false} items={[{label:"File Library"},{label:"Quiz"}]}/></div>
+        <div className="studi-quiz-breadcrumb"><StudentBreadcrumb interactive={false} items={[{label:"File Library"},{label:"Quiz"}]}/></div>
           {/* Ambient blobs */}
         <div
           className="qp-blob"

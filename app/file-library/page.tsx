@@ -495,18 +495,18 @@ export default function FileLibraryPage() {
         <MobileHeaderNav />
         <Sidebar />
 
-        <div style={{ flex:1, display:"flex", flexDirection:"column", overflow:"hidden", position:"relative", zIndex:1, minWidth:0 }} className="pt-14 md:pt-0">
+        <div style={{ flex:1, display:"flex", flexDirection:"column", overflow:"hidden", position:"relative", zIndex:1, minWidth:0 }} className="studi-student-surface pt-14 md:pt-0">
 
+          <StudentBreadcrumb items={[{label:"File Library"}]}/>
           {/* ── Top bar ── */}
           <div className="fl-topbar" style={{
             display:"flex", alignItems:"center", justifyContent:"space-between",
             padding:"16px 28px",
             borderBottom:"1px solid rgba(255,255,255,0.05)",
             background:"rgba(7,7,26,0.85)", backdropFilter:"blur(12px)",
-            position:"sticky", top:0, zIndex:20,
+            position:"relative", flexShrink:0, zIndex:20,
             gap: 12, flexWrap: "wrap",
           }}>
-            <div style={{flexBasis:"100%",minWidth:0}}><StudentBreadcrumb items={[{label:"File Library"}]}/></div>
             {/* Left: title + count */}
             <div>
               <h1 style={{ fontFamily:"'Syne', sans-serif", fontSize:20, fontWeight:800, color:"#fff", margin:0 }}>

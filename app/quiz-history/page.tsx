@@ -97,6 +97,8 @@ export default function QuizHistoryPage() {
         @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Syne:wght@700;800&display=swap');
         .qh-page * { box-sizing: border-box; margin: 0; padding: 0; }
         .qh-page { font-family: 'DM Sans', 'Segoe UI', sans-serif; }
+        .qh-page .studi-breadcrumb-bar { padding:0 28px; }
+        @media(max-width:767px){ .qh-page .studi-breadcrumb-bar { padding:0 16px !important; } }
 
         @keyframes blobPulse { 0%,100%{transform:scale(1)}50%{transform:scale(1.08)} }
         .qh-blob { position:fixed; border-radius:50%; filter:blur(80px); pointer-events:none; z-index:0; animation:blobPulse ease-in-out infinite; }
@@ -131,18 +133,18 @@ export default function QuizHistoryPage() {
         <MobileHeaderNav />
         <Sidebar />
 
-        <main style={{ flex:1, overflow:"auto", position:"relative", zIndex:1, display:"flex", flexDirection:"column" }} className="pt-14 md:pt-0">
+        <main style={{ flex:1, overflow:"auto", position:"relative", zIndex:1, display:"flex", flexDirection:"column" }} className="studi-student-surface pt-14 md:pt-0">
 
+          <StudentBreadcrumb items={[{label:"Quiz History"}]}/>
           {/* Top bar */}
           <div style={{ 
             display:"flex", alignItems:"center", justifyContent:"space-between", 
             padding:"18px 28px", borderBottom:"1px solid rgba(255,255,255,0.05)", 
             background:"rgba(7,7,26,0.85)", backdropFilter:"blur(12px)", 
-            position:"sticky", top:0, zIndex:10,
+            position:"sticky", top:44, zIndex:10, flexShrink:0,
             flexWrap: "wrap", gap: 16
           }}>
             <div>
-              <StudentBreadcrumb items={[{label:"Quiz History"}]}/>
               <h1 style={{ fontFamily:"'Syne', sans-serif", fontSize:22, fontWeight:800, color:"#fff", margin:0 }}>
                 Quiz History
               </h1>

@@ -153,3 +153,44 @@
   animation: float-delayed 8s ease-in-out infinite;
   animation-delay: 1s;
 }
+
+
+/* Shared student breadcrumb row. No page-specific horizontal offsets. */
+.studi-breadcrumb-bar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 44px;
+  min-height: 44px;
+  flex: 0 0 44px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0 28px;
+  background: #101024;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+}
+.studi-breadcrumb-bar .studi-breadcrumb-trail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  font-family: 'DM Sans', 'Segoe UI', sans-serif;
+  font-size: 11px;
+  line-height: 1.5;
+  flex-wrap: wrap;
+}
+.studi-breadcrumb-trailing { flex-shrink: 0; display: flex; align-items: center; }
+.studi-breadcrumb-trail a:hover { color: #9baeff !important; }
+.studi-breadcrumb-trail a:focus-visible { outline: 2px solid #7f9fff; outline-offset: 2px; }
+.studi-quiz-breadcrumb { position: absolute; top: 0; left: 0; right: 0; z-index: 2; }
+.studi-quiz-breadcrumb .studi-breadcrumb-bar { position: relative; }
+.studi-student-surface { min-width: 0; }
+@media (max-width: 767px) {
+  .studi-student-surface { margin-top: 56px !important; padding-top: 0 !important; min-width: 0; }
+  .studi-breadcrumb-bar { padding: 0 16px !important; }
+}

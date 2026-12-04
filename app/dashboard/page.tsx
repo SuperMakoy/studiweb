@@ -281,12 +281,35 @@ export default function DashboardPage() {
         @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Syne:wght@700;800&display=swap');
         .studi-db * { box-sizing: border-box; margin: 0; padding: 0; }
         .studi-db { font-family: 'DM Sans', 'Segoe UI', sans-serif; }
+        .studi-db .studi-breadcrumb-bar { padding:0 28px; }
+        .studi-dashboard-bottom > *, .studi-dashboard-files > *, .studi-dashboard-quizzes > * { min-width:0; }
+        .studi-dashboard-taxonomy-name { overflow-wrap:anywhere; }
+        .studi-dashboard-search-result { overflow-wrap:anywhere; }
+        .studi-dashboard-quick-copy { min-width:0; overflow-wrap:anywhere; }
+        .studi-dashboard-bottom .studi-qa > :last-child { flex-shrink:0; }
+
         @media (max-width:767px) {
           .studi-db > main.studi-dashboard-main { padding-top:0 !important; margin-top:56px !important; min-width:0; }
           .studi-dashboard-top { padding:12px 16px !important; gap:10px; flex-shrink:0; }
           .studi-dashboard-search { min-width:0 !important; flex:1; }
           .studi-dashboard-search input { min-width:0; }
           .studi-dashboard-top-actions { flex-shrink:0; gap:8px !important; }
+          .studi-db .studi-breadcrumb-bar { padding:0 16px !important; }
+          .studi-dashboard-content { padding:20px 16px !important; min-width:0; }
+          .studi-dashboard-files,.studi-dashboard-quizzes { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+          .studi-dashboard-bottom { grid-template-columns:minmax(0,1fr) !important; }
+          .studi-dashboard-taxonomy-header { flex-direction:column; align-items:stretch !important; gap:10px !important; }
+          .studi-dashboard-taxonomy-header .studi-blooms-selector { width:100%; min-width:0; }
+          .studi-dashboard-taxonomy-header .studi-blooms-trigger { width:100%; max-width:none !important; justify-content:space-between; }
+          .studi-dashboard-taxonomy-header .studi-blooms-dropdown { width:100%; min-width:0 !important; max-width:100% !important; left:0; right:auto !important; }
+          .studi-dashboard-welcome { padding:20px 16px !important; }
+          .studi-dashboard-welcome > :first-child { min-width:0; overflow-wrap:anywhere; }
+          .studi-dashboard-welcome-stats { width:100%; min-width:0; gap:8px !important; }
+          .studi-dashboard-welcome-stats > div { flex:1 1 0; min-width:0; padding:10px 5px !important; overflow-wrap:anywhere; }
+          .studi-dashboard-welcome-stats > div > :first-child { font-size:18px !important; }
+          .studi-dashboard-welcome-stats > div > :last-child { font-size:9px !important; letter-spacing:.3px !important; }
+          .studi-dashboard-content .studi-file-card { padding:12px !important; }
+          .studi-dashboard-content .studi-qh-card { padding:12px !important; }
         }
 
         @keyframes blobPulse { 0%,100%{transform:scale(1)}50%{transform:scale(1.08)} }
@@ -317,11 +340,11 @@ export default function DashboardPage() {
         <MobileHeaderNav />
         <Sidebar />
 
-        <main style={{ flex:1, overflow:"auto", position:"relative", zIndex:1, display:"flex", flexDirection:"column" }} className="studi-dashboard-main pt-14 md:pt-0">
+        <main style={{ flex:1, overflow:"auto", position:"relative", zIndex:1, display:"flex", flexDirection:"column" }} className="studi-student-surface studi-dashboard-main pt-14 md:pt-0">
 
-          <div style={{padding:"12px 28px",borderBottom:"1px solid rgba(255,255,255,0.05)",flexShrink:0}}><StudentBreadcrumb/></div>
+          <StudentBreadcrumb/>
           {/* Top bar */}
-          <div className="studi-dashboard-top" style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"18px 28px", borderBottom:"1px solid rgba(255,255,255,0.05)", background:"rgba(7,7,26,0.85)", backdropFilter:"blur(12px)", position:"sticky", top:0, zIndex:10 }}>
+          <div className="studi-dashboard-top" style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"18px 28px", borderBottom:"1px solid rgba(255,255,255,0.05)", background:"rgba(7,7,26,0.85)", backdropFilter:"blur(12px)", position:"sticky", top:44, zIndex:10, flexShrink:0 }}>
             <div className="studi-dashboard-search" style={{ display:"flex", alignItems:"center", gap:10, background:"rgba(255,255,255,0.05)", border:"1px solid rgba(255,255,255,0.09)", borderRadius:100, padding:"8px 16px", minWidth:220, position:"relative" }}>
               <svg width="14" height="14" viewBox="0 0 14 14" fill="none" style={{ opacity:.4 }}>
                 <circle cx="6" cy="6" r="4.5" stroke="#fff" strokeWidth="1.3" />
@@ -346,7 +369,7 @@ export default function DashboardPage() {
                       onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(91,110,232,0.1)")}
                       onMouseLeave={(e) => (e.currentTarget.style.background = "none")}
                     >
-                      <div style={{ fontSize:13, fontWeight:500 }}>{file.displayName || file.fileName}</div>
+                      <div className="studi-dashboard-search-result" style={{ fontSize:13, fontWeight:500 }}>{file.displayName || file.fileName}</div>
                       <div style={{ fontSize:11, color:"rgba(255,255,255,0.4)" }}>{(file.fileSize / 1024).toFixed(1)} KB</div>
                     </button>
                   ))}
@@ -383,11 +406,11 @@ export default function DashboardPage() {
           ) : !hasAnyData ? (
             <EmptyState hasFiles={hasFiles} />
           ) : (
-            <div style={{ padding:"24px 28px", flex:1 }}>
+            <div className="studi-dashboard-content" style={{ padding:"24px 28px", flex:1 }}>
 
               {/* Welcome banner */}
               <div
-                className="db-fadeup db-fadeup-1"
+                className="db-fadeup db-fadeup-1 studi-dashboard-welcome"
                 style={{
                   background:"linear-gradient(135deg,rgba(91,110,232,0.22) 0%,rgba(91,110,232,0.08) 100%)",
                   border:"1px solid rgba(91,110,232,0.28)",
@@ -407,7 +430,7 @@ export default function DashboardPage() {
                     {hasQuizzes ? "Keep the momentum going — take another quiz today." : "Your first quiz awaits — pick a file to get started."}
                   </p>
                 </div>
-                <div style={{ display:"flex", gap:12, flexShrink:0, flexWrap:"wrap" }}>
+                <div className="studi-dashboard-welcome-stats" style={{ display:"flex", gap:12, flexShrink:0, flexWrap:"wrap" }}>
                   {[
                     { num: quizzes.length.toString(), lbl: "Quizzes" },
                     avgScore !== null ? { num: `${avgScore}%`, lbl: "Avg Score" } : null,
@@ -428,7 +451,7 @@ export default function DashboardPage() {
                     <div style={{ fontFamily:"'Syne', sans-serif", fontSize:15, fontWeight:700, color:"#fff" }}>Recently Opened Files</div>
                     <Link href="/file-library" style={{ fontSize:12, color:"#7f9fff", textDecoration:"none", opacity:.8 }}>View all →</Link>
                   </div>
-                  <div className="db-fadeup db-fadeup-2" style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(160px, 1fr))", gap:12, marginBottom:24 }}>
+                  <div className="db-fadeup db-fadeup-2 studi-dashboard-files" style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(160px, 1fr))", gap:12, marginBottom:24 }}>
                     {files.map((file) => (
                       <Link key={file.id} href={`/file-library/${file.id}`} style={{ textDecoration:"none" }}>
                         <div className="studi-file-card" style={{ background:"rgba(255,255,255,0.04)", border:"1px solid rgba(255,255,255,0.08)", borderRadius:16, padding:16, cursor:"pointer" }}>
@@ -473,7 +496,7 @@ export default function DashboardPage() {
     </svg>
   </Link>
   </div>
-                  <div className="db-fadeup db-fadeup-3" style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(145px, 1fr))", gap:10, marginBottom:24 }}>
+                  <div className="db-fadeup db-fadeup-3 studi-dashboard-quizzes" style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(145px, 1fr))", gap:10, marginBottom:24 }}>
                     {quizzes.map((q) => {
                       const pct = Math.round((q.score / q.totalQuestions) * 100)
                       const iconBg: Record<string, string> = { easy:"rgba(81,207,102,0.12)", moderate:"rgba(255,212,59,0.12)", hard:"rgba(255,107,107,0.12)" }
@@ -497,12 +520,12 @@ export default function DashboardPage() {
               )}
 
               {/* Bottom row */}
-              <div className="db-fadeup db-fadeup-4" style={{ display:"grid", gridTemplateColumns: hasQuizzes ? "1fr 1fr" : "1fr", gap:14 }}>
+              <div className="db-fadeup db-fadeup-4 studi-dashboard-bottom" style={{ display:"grid", gridTemplateColumns: showTaxonomy ? "minmax(0,1fr) minmax(0,1fr)" : "minmax(0,1fr)", gap:14 }}>
 
                 {/* Taxonomy */}
                 {showTaxonomy && (
                   <div style={{ background:"rgba(255,255,255,0.03)", border:"1px solid rgba(255,255,255,0.07)", borderRadius:16, padding:18 }}>
-                    <div style={{ fontSize:13, fontWeight:700, color:"rgba(255,255,255,0.7)", marginBottom:14, display:"flex", alignItems:"center", justifyContent:"space-between", gap:8 }}>
+                    <div className="studi-dashboard-taxonomy-header" style={{ fontSize:13, fontWeight:700, color:"rgba(255,255,255,0.7)", marginBottom:14, display:"flex", alignItems:"center", justifyContent:"space-between", gap:8 }}>
                       <div style={{ display:"flex", alignItems:"center", gap:8 }}>
                         <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
                           <path d="M2 12V7l5-5 5 5v5H9V9H5v3H2z" stroke="#7f9fff" strokeWidth="1.2" strokeLinejoin="round" />
@@ -528,7 +551,7 @@ export default function DashboardPage() {
                       </div>
                     ) : bloomsData ? (
                       <div style={{ marginTop:12 }}>
-                        <div style={{ fontSize:10, color:"rgba(255,255,255,0.4)", marginBottom:10, fontWeight:600, textTransform:"uppercase", letterSpacing:"0.5px" }}>
+                        <div className="studi-dashboard-taxonomy-name" style={{ fontSize:10, color:"rgba(255,255,255,0.4)", marginBottom:10, fontWeight:600, textTransform:"uppercase", letterSpacing:"0.5px" }}>
                           {bloomsData.fileName} · Avg: {bloomsData.avgScore}/{bloomsData.avgTotal} ({bloomsData.avgPercentage}%) · {bloomsData.attempts} attempt{bloomsData.attempts !== 1 ? "s" : ""} today
                         </div>
                         {bloomsData.cognitiveStats ? (
@@ -584,7 +607,7 @@ export default function DashboardPage() {
                     <Link key={qa.label} href={qa.href} style={{ textDecoration:"none" }}>
                       <div className="studi-qa" style={{ display:"flex", alignItems:"center", gap:12, padding:"10px 12px", borderRadius:12, background:"rgba(255,255,255,0.04)", border:"1px solid rgba(255,255,255,0.07)", cursor:"pointer", marginBottom:8 }}>
                         <div style={{ width:36, height:36, borderRadius:10, background:"rgba(91,110,232,0.12)", display:"flex", alignItems:"center", justifyContent:"center", fontSize:18, flexShrink:0 }}>{qa.emoji}</div>
-                        <div>
+                        <div className="studi-dashboard-quick-copy">
                           <div style={{ fontSize:13, fontWeight:600, color:"rgba(255,255,255,0.85)" }}>{qa.label}</div>
                           <div style={{ fontSize:11, color:"rgba(255,255,255,0.35)", marginTop:1 }}>{qa.sub}</div>
                         </div>

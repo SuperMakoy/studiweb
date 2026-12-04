@@ -206,33 +206,21 @@ export default function StudentProfilePage() {
 
         <div
           style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", position: "relative", zIndex: 1 }}
-          className="pt-14 md:pt-0"
+          className="studi-student-surface pt-14 md:pt-0"
         >
-          {/* Top bar */}
-          <div style={{
-            display: "flex", alignItems: "center", justifyContent: "space-between",
-            padding: "12px 24px",
-            borderBottom: "1px solid rgba(255,255,255,0.06)",
-            background: "rgba(7,7,26,0.9)", backdropFilter: "blur(12px)",
-            position: "sticky", top: 0, zIndex: 10, flexWrap: "wrap", gap: 10,
-          }}>
-            <StudentBreadcrumb items={[{label:"Profile"}]}/>
-
-            {/* Unsaved indicator */}
-            {hasChanges && (
+          <StudentBreadcrumb items={[{label:"Profile"}]} trailing={hasChanges && (
               <div style={{
                 display: "flex", alignItems: "center", gap: 6,
                 fontSize: 11, fontWeight: 600,
                 color: "#FFD43B",
                 background: "rgba(255,212,59,0.08)",
                 border: "1px solid rgba(255,212,59,0.2)",
-                borderRadius: 100, padding: "4px 12px",
+                borderRadius: 100, padding: "4px 8px", whiteSpace: "nowrap",
               }}>
                 <div style={{ width: 6, height: 6, borderRadius: "50%", background: "#FFD43B" }} />
                 Unsaved changes
               </div>
-            )}
-          </div>
+            )}/>
 
           {/* Main content */}
           <main className="sp-profile-content" style={{ flex: 1, overflowY: "auto", padding: "24px" }}>

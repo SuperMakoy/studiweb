@@ -88,8 +88,9 @@ export default function StudyAiPage() {
             position: "relative",
             zIndex: 1,
           }}
-          className="pt-14 md:pt-0"
+          className="studi-student-surface pt-14 md:pt-0"
         >
+          <StudentBreadcrumb items={[{label:"Study with AI"}]}/>
           {/* Header */}
           <div
             style={{
@@ -100,13 +101,12 @@ export default function StudyAiPage() {
               borderBottom: "1px solid rgba(255,255,255,0.05)",
               background: "rgba(7,7,26,0.85)",
               backdropFilter: "blur(12px)",
-              position: "sticky",
-              top: 0,
+              position: "relative",
+              flexShrink: 0,
               zIndex: 10,
             }}
           >
             <div>
-              <StudentBreadcrumb items={[{label:"Study with AI"}]}/>
               <h1
                 style={{
                   fontFamily: "'Syne', sans-serif",

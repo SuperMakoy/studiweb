@@ -210,28 +210,11 @@ export default function FilePreviewClient({ fileId }: FilePreviewClientProps) {
 
         <main
           style={{ flex: 1, overflowY: "auto", position: "relative", zIndex: 1 }}
-          className="pt-14 md:pt-0"
+          className="studi-student-surface pt-14 md:pt-0"
         >
-          {/* ── Top bar ── */}
-          <div className="fpc-top"
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              padding: "16px 28px",
-              borderBottom: "1px solid rgba(255,255,255,0.05)",
-              background: "rgba(7,7,26,0.85)",
-              backdropFilter: "blur(12px)",
-              position: "sticky",
-              top: 0,
-              zIndex: 10,
-            }}
-          >
-            <StudentBreadcrumb items={[{label:"File Library",href:"/file-library"},{label:"File Details"}]}/>
-            <Link href="/profile" aria-label="Open profile" style={{width:36,height:36,borderRadius:"50%",background:"linear-gradient(135deg,#5B6EE8,#7b5ea7)",display:"flex",alignItems:"center",justifyContent:"center",fontWeight:800,fontSize:14,color:"#fff",textDecoration:"none",flexShrink:0}}>
+          <StudentBreadcrumb items={[{label:"File Library",href:"/file-library"},{label:"File Details"}]} trailing={<Link href="/profile" aria-label="Open profile" style={{width:36,height:36,borderRadius:"50%",background:"linear-gradient(135deg,#5B6EE8,#7b5ea7)",display:"flex",alignItems:"center",justifyContent:"center",fontWeight:800,fontSize:14,color:"#fff",textDecoration:"none",flexShrink:0}}>
               {(user?.displayName?.trim() || user?.email || "U")[0].toUpperCase()}
-            </Link>
-          </div>
+            </Link>}/>
 
           <div className="fpc-content" style={{ padding: "28px" }}>
 

@@ -29,9 +29,10 @@ export function BloomsFileSelector({ files, selected, onSelect }: BloomsFileSele
     : "Select a file"
 
   return (
-    <div ref={ref} style={{ position: "relative" }}>
+    <div ref={ref} className="studi-blooms-selector" style={{ position: "relative" }}>
       {/* Trigger pill */}
       <button
+        className="studi-blooms-trigger"
         suppressHydrationWarning
         onClick={() => setOpen((v) => !v)}
         style={{
@@ -74,7 +75,7 @@ export function BloomsFileSelector({ files, selected, onSelect }: BloomsFileSele
 
       {/* Dropdown */}
       {open && (
-        <div style={{
+        <div className="studi-blooms-dropdown" style={{
           position: "absolute", top: "calc(100% + 6px)", right: 0,
           background: "#0d0d2b",
           border: "1px solid rgba(255,255,255,0.1)",

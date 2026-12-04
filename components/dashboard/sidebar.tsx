@@ -4,7 +4,7 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { auth } from "@/lib/firebase"
 import { useState, useEffect } from "react"
-import { getUserFiles, getUserFolders, getQuizHistory, STUDENT_ACTIVITY_CHANGED, type Folder } from "@/lib/file-service"
+import { getUserFiles, getUserFolders, STUDENT_ACTIVITY_CHANGED, type Folder } from "@/lib/file-service"
 import { groupLibraryFiles } from "@/lib/library-view.mjs"
 import { useAuth } from "@/hooks/use-auth"
 
@@ -79,7 +79,6 @@ export default function Sidebar() {
   const [folders, setFolders] = useState<Folder[]>([])
   const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(new Set())
   const [loadingFiles, setLoadingFiles] = useState(true)
-  const [quizCount, setQuizCount] = useState<number | null>(null)
 
   const [activityError, setActivityError] = useState(false)
   useEffect(() => {
@@ -88,7 +87,6 @@ export default function Sidebar() {
       setAllFiles([])
       setFolders([])
       setCollapsedFolders(new Set())
-      setQuizCount(null)
       setLoadingFiles(false)
       setActivityError(false)
       return
@@ -98,7 +96,6 @@ export default function Sidebar() {
     setAllFiles([])
     setFolders([])
     setCollapsedFolders(new Set())
-    setQuizCount(null)
     setLoadingFiles(true)
     setActivityError(false)
 
@@ -107,13 +104,10 @@ export default function Sidebar() {
       try {
         const [files, nextFolders] = await Promise.all([getUserFiles(), getUserFolders()])
         if (disposed || request !== sequence || auth.currentUser?.uid !== uid) return
-        const history = await getQuizHistory(files)
-        if (disposed || request !== sequence || auth.currentUser?.uid !== uid) return
         setAllFiles([...files].sort((a, b) =>
           (b.lastModified ?? b.uploadedAt).getTime() - (a.lastModified ?? a.uploadedAt).getTime()
         ))
         setFolders(nextFolders)
-        setQuizCount(history.length)
         setActivityError(false)
       } catch {
         if (!disposed && request === sequence && auth.currentUser?.uid === uid) {
@@ -155,9 +149,6 @@ export default function Sidebar() {
     || "User"
 
   const avatarInitial = displayName[0]?.toUpperCase() ?? "U"
-
-  // Role label — basic for now, could be extended
-  const roleLabel = "Student"
 
   return (
     <>
@@ -334,38 +325,13 @@ export default function Sidebar() {
           </Link>
         </nav>
 
-        {/* ── Activity summary (real data) ── */}
-        <div style={{ padding: "16px 16px 0", marginTop: 8, flexShrink: 0 }}>
-          <div style={{ fontSize: 10, color: "rgba(255,255,255,0.3)", textTransform: "uppercase", letterSpacing: "1.5px", fontWeight: 600, marginBottom: 8 }}>
-            Activity
-          </div>
-          <div style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)", borderRadius: 12, padding: 12 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
-              <div style={{ textAlign: "center" }}>
-                <div style={{ fontFamily: "'Syne', sans-serif", fontSize: 18, fontWeight: 800, color: "#7f9fff" }}>
-                  {loadingFiles || activityError ? "—" : allFiles.length}
-                </div>
-                <div style={{ fontSize: 9, color: "rgba(255,255,255,0.3)", textTransform: "uppercase", letterSpacing: ".8px", marginTop: 1 }}>Files</div>
-              </div>
-              <div style={{ width: 1, background: "rgba(255,255,255,0.06)" }} />
-              <div style={{ textAlign: "center" }}>
-                <div style={{ fontFamily: "'Syne', sans-serif", fontSize: 18, fontWeight: 800, color: "#58d68d" }}>
-                  {loadingFiles || activityError || quizCount === null ? "—" : quizCount}
-                </div>
-                <div style={{ fontSize: 9, color: "rgba(255,255,255,0.3)", textTransform: "uppercase", letterSpacing: ".8px", marginTop: 1 }}>Quizzes</div>
-              </div>
-            </div>
-          </div>
-        </div>
-
         {/* ── User + logout ── */}
         <div style={{ marginTop: "auto", padding: "16px 8px", flexShrink: 0 }}>
-          <Link href="/profile" style={{ textDecoration: "none" }}>
+          <Link href="/profile" title={displayName} aria-label="Open profile" aria-current={pathname === "/profile" ? "page" : undefined} style={{ textDecoration: "none" }}>
             <div style={{
               display: "flex", alignItems: "center", gap: 10, padding: "10px 12px",
-              borderRadius: 10, 
-              background: pathname === "/profile" ? "rgba(91,110,232,0.18)" : "rgba(255,255,255,0.05)", 
-              border: pathname === "/profile" ? "1px solid rgba(91,110,232,0.25)" : "1px solid rgba(255,255,255,0.07)", 
+              borderRadius: 10,
+              background: "transparent",
               marginBottom: 8,
               cursor: "pointer",
               transition: "all .2s",
@@ -383,7 +349,6 @@ export default function Sidebar() {
                 <div style={{ fontSize: 12, fontWeight: 600, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   {displayName}
                 </div>
-                <div style={{ fontSize: 10, color: "rgba(255,255,255,0.35)" }}>{roleLabel}</div>
               </div>
             </div>
           </Link>

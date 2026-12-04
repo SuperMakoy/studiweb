@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useRef, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/hooks/use-auth"
+import StudentLoading from "@/components/dashboard/student-loading"
 
 export default function StudentSessionGuard({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth()
@@ -34,7 +35,7 @@ export default function StudentSessionGuard({ children }: { children: ReactNode 
   }, [])
 
   if (loading || !user) {
-    return <div role="status" style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "#07071a", color: "#a9b7ff", fontSize: 14 }}>{loading ? "Checking session…" : "Redirecting…"}</div>
+    return <StudentLoading label={loading ? "Checking session…" : "Redirecting…"}/>
   }
 
   // A different account must never inherit an earlier student's mounted page state.

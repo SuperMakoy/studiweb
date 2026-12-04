@@ -1,6 +1,7 @@
 "use client"
 
 import StudentBreadcrumb from "@/components/dashboard/student-breadcrumb"
+import StudentLoading from "@/components/dashboard/student-loading"
 
 import { useState, useEffect } from "react"
 import Link from "next/link"
@@ -87,6 +88,12 @@ export default function FilePreviewClient({ fileId }: FilePreviewClientProps) {
   const [fileQuizHistory, setFileQuizHistory] = useState<any[]>([])
   const [loadingStats, setLoadingStats] = useState(true)
   const [loadingFile, setLoadingFile] = useState(true)
+  const [slowLoad, setSlowLoad] = useState(false)
+  useEffect(() => {
+    if (!loadingFile) { setSlowLoad(false); return }
+    const timer = window.setTimeout(() => setSlowLoad(true), 12000)
+    return () => window.clearTimeout(timer)
+  }, [loadingFile, fileId])
   const [showCustomizationModal, setShowCustomizationModal] = useState(false)
 
   // ── data fetching — logic unchanged ────────────────────────────────────
@@ -173,9 +180,7 @@ export default function FilePreviewClient({ fileId }: FilePreviewClientProps) {
 
   if (loading || loadingFile) {
     return (
-      <div style={{ display: "flex", height: "100vh", background: "#07071a", alignItems: "center", justifyContent: "center", color: "rgba(255,255,255,0.4)", fontSize: 14 }}>
-        Loading…
-      </div>
+      <StudentLoading label="Opening your file…" detail={slowLoad ? "This file is taking longer than usual to load. You can wait or return to the File Library." : "Retrieving your study material."} backHref="/file-library"/>
     )
   }
   if (error) {

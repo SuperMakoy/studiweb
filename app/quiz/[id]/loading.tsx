@@ -1,3 +1,5 @@
+import StudentLoading from "@/components/dashboard/student-loading"
+
 export default function Loading() {
-  return null
+  return <StudentLoading label="Preparing quiz…"/>
 }

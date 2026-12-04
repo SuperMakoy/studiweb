@@ -1,6 +1,8 @@
 "use client"
 
+import Link from "next/link"
 import StudentBreadcrumb from "@/components/dashboard/student-breadcrumb"
+import TouchFileDrag from "@/components/file-library/touch-file-drag"
 import SmartFileSearch from "@/components/search/smart-file-search"
 import { groupLibraryFiles, libraryFileType, librarySize, sortLibraryItems } from "@/lib/library-view.mjs"
 import { useState, useEffect, useRef, Fragment, type DragEvent } from "react"
@@ -296,7 +298,7 @@ export default function FileLibraryPage() {
   }
 
   const handleDropOnFolder = async (folderId: string | null, fileId: string) => {
-    if (isMoving || isDeleting || !files.some(f => f.id === fileId && (f.folderId || null) !== folderId)) return
+    if (isMoving || isDeleting || (folderId !== null && !folders.some(folder=>folder.id===folderId)) || !files.some(f => f.id === fileId && (f.folderId || null) !== folderId)) return
     setIsMoving(true)
     try {
       await moveFileToFolder(fileId, folderId)
@@ -651,6 +653,7 @@ export default function FileLibraryPage() {
           {/* ── Main content ── */}
           <div className="fl-library-content" style={{ flex:1, overflowY:"auto", padding:"24px 28px" }}>
 
+            {!isLoading && folders.length>0 && <p className="fl-touch-hint" style={{display:"none",fontSize:11,color:"rgba(255,255,255,0.45)",margin:"0 0 12px"}}>Drag the dotted grip to a folder or root files. You can also select a file and use Move to.</p>}
             {isLoading ? (
               <div style={{ display:"flex", alignItems:"center", justifyContent:"center", height:200, color:"rgba(255,255,255,0.35)", fontSize:14 }}>
                 Loading files…
@@ -676,6 +679,7 @@ export default function FileLibraryPage() {
                           <div
                             key={folder.id}
                             className="fl-folder-card"
+                            data-library-drop={folder.id}
                             onClick={() => toggleFolderExpand(folder.id)}
                             onDragOver={(e) => { e.preventDefault(); setDragOverFolderId(folder.id) }}
                             onDragLeave={() => setDragOverFolderId(null)}
@@ -751,6 +755,7 @@ export default function FileLibraryPage() {
                             selectedFiles={selectedFiles} 
                             onToggleSelection={handleToggleFile}
                             onDragStart={(fileId) => fileId}
+                            onTouchMove={folders.length>0 ? handleDropOnFolder : undefined}
                           />
                         </div>
                       ) : null
@@ -779,6 +784,7 @@ export default function FileLibraryPage() {
                   
                   return (
                     <div
+                      data-library-drop="__root__"
                       onDragOver={(e) => { e.preventDefault(); setDragOverFolderId("__root__") }}
                       onDragLeave={() => setDragOverFolderId(null)}
                       onDrop={(e) => {
@@ -805,6 +811,7 @@ export default function FileLibraryPage() {
                         selectedFiles={selectedFiles}
                         onToggleSelection={handleToggleFile}
                         onDragStart={(fileId) => fileId}
+                            onTouchMove={folders.length>0 ? handleDropOnFolder : undefined}
                       />
                     </div>
                   )
@@ -825,11 +832,13 @@ function DarkFileGrid({
   selectedFiles,
   onToggleSelection,
   onDragStart,
+  onTouchMove,
 }: {
   files: StudyFile[]
   selectedFiles: Set<string>
   onToggleSelection: (id: string) => void
   onDragStart?: (fileId: string) => void
+  onTouchMove?: (folderId:string|null,fileId:string)=>void
 }) {
   const formatFileSize = (bytes: number) => {
     if (bytes === 0) return "0 B"
@@ -864,7 +873,7 @@ function DarkFileGrid({
               onDragStart?.(file.id)
             }}
           >
-            <a href={`/file-library/${file.id}`} style={{ textDecoration:"none" }}>
+            <Link href={`/file-library/${file.id}`} prefetch={false} style={{ textDecoration:"none" }}>
               <div
                 className={`fl-file-card${selected ? " selected" : ""}`}
                 style={{ borderTopColor: selected ? "rgba(91,110,232,0.5)" : `${accent}30`, cursor:"grab" }}
@@ -888,7 +897,8 @@ function DarkFileGrid({
                   </div>
                 </div>
               </div>
-            </a>
+            </Link>
+            {onTouchMove && <div className="fl-grid-touch-grip"><TouchFileDrag fileId={file.id} name={file.displayName||file.fileName} onMove={onTouchMove} onSelect={()=>onToggleSelection(file.id)}/></div>}
 
             {/* Checkbox */}
             <div
@@ -934,8 +944,8 @@ function FileDetailsView({files,folders,selectedFiles,expandedFolders,onToggleSe
  const fileRows=(items:StudyFile[],nested=false)=>sortLibraryItems(items.map(file=>({file,name:file.displayName||file.fileName,modified:file.lastModified||file.uploadedAt,type:libraryFileType(file),size:file.fileSize})),sortKey,direction).map(item=>{
   const file=item.file,selected=selectedFiles.has(file.id),accent=item.type==="PDF document"?"#f1948a":item.type==="Word document"?"#5dade2":"#7f9fff"
   return <tr key={file.id} draggable={canDrag} onDragStart={e=>{e.dataTransfer.setData("text/plain",file.id);e.dataTransfer.effectAllowed="move"}} style={{background:selected?"rgba(91,110,232,0.13)":undefined}}>
-    <td style={{width:36}}><input type="checkbox" className="fl-checkbox" checked={selected} onChange={()=>onToggleSelection(file.id)} aria-label={"Select "+item.name}/></td>
-    <td style={{maxWidth:0,width:"44%",paddingLeft:nested?32:12}}><a className="fl-detail-name" href={"/file-library/"+file.id} title={item.name}><span style={{display:"inline-flex",alignItems:"center",justifyContent:"center",width:26,height:28,borderRadius:7,flexShrink:0,background:accent+"33",fontSize:15}}>📄</span><span>{item.name}</span></a></td>
+    <td style={{width:36}}><div style={{display:"flex",alignItems:"center",gap:5}}><input type="checkbox" className="fl-checkbox" checked={selected} onChange={()=>onToggleSelection(file.id)} aria-label={"Select "+item.name}/>{folders.length>0 && <TouchFileDrag fileId={file.id} name={item.name} onMove={onMove} onSelect={()=>onToggleSelection(file.id)}/>}</div></td>
+    <td style={{maxWidth:0,width:"44%",paddingLeft:nested?32:12}}><Link className="fl-detail-name" href={"/file-library/"+file.id} prefetch={false} title={item.name}><span style={{display:"inline-flex",alignItems:"center",justifyContent:"center",width:26,height:28,borderRadius:7,flexShrink:0,background:accent+"33",fontSize:15}}>📄</span><span>{item.name}</span></Link></td>
     <td className="fl-detail-meta">{date(item.modified)}</td><td className="fl-detail-meta">{item.type}</td><td className="fl-detail-meta" style={{textAlign:"right",fontVariantNumeric:"tabular-nums"}}>{librarySize(item.size)}</td><td/>
   </tr>
  })
@@ -955,14 +965,14 @@ function FileDetailsView({files,folders,selectedFiles,expandedFolders,onToggleSe
    {folderRows.map(item=>{
     const folder=item.folder,children=groups.get(folder.id)||[],expanded=expandedFolders.has(folder.id)
     return <Fragment key={folder.id}>
-     <tr onDragOver={e=>{e.preventDefault();setDropTarget(folder.id)}} onDragLeave={()=>setDropTarget(null)} onDrop={e=>drop(folder.id,e)} style={{background:dropTarget===folder.id?"rgba(91,110,232,0.2)":undefined}}>
+     <tr data-library-drop={folder.id} onDragOver={e=>{e.preventDefault();setDropTarget(folder.id)}} onDragLeave={()=>setDropTarget(null)} onDrop={e=>drop(folder.id,e)} style={{background:dropTarget===folder.id?"rgba(91,110,232,0.2)":undefined}}>
       <td/><td style={{maxWidth:0,width:"44%"}}><button type="button" className="fl-detail-name fl-detail-button" title={folder.name} aria-expanded={expanded} onClick={()=>onToggleFolder(folder.id)} style={{width:"100%",color:"#fff"}}><span style={{color:"#a9a9be",width:9,flexShrink:0}}>{expanded?"⌄":"›"}</span><FolderIcon size={25} color={folder.color}/><span>{folder.name} <small style={{color:"rgba(255,255,255,0.35)"}}>({children.length})</small></span></button></td>
       <td className="fl-detail-meta">{date(item.modified)}</td><td className="fl-detail-meta">File folder</td><td className="fl-detail-meta" style={{textAlign:"right"}}>—</td><td><button type="button" title="Delete folder" aria-label={"Delete folder "+folder.name} onClick={()=>onDeleteFolder(folder.id)} style={{background:"rgba(255,107,107,0.1)",border:"1px solid rgba(255,107,107,0.25)",color:"#ff8f8f",borderRadius:6,width:22,height:22,cursor:"pointer"}}>×</button></td>
      </tr>
      {expanded&&(children.length?fileRows(children,true):<tr><td/><td colSpan={5} style={{paddingLeft:44,color:"rgba(255,255,255,0.35)"}}>Empty folder</td></tr>)}
     </Fragment>
    })}
-   {folders.length>0&&<tr onDragOver={e=>{e.preventDefault();setDropTarget("__root__")}} onDragLeave={()=>setDropTarget(null)} onDrop={e=>drop(null,e)} style={{background:dropTarget==="__root__"?"rgba(91,110,232,0.2)":undefined}}><td colSpan={6} style={{fontSize:10,fontWeight:700,letterSpacing:".8px",color:"rgba(255,255,255,0.38)"}}>ROOT FILES ({root.length}) · DROP HERE TO MOVE OUT OF A FOLDER</td></tr>}
+   {folders.length>0&&<tr data-library-drop="__root__" onDragOver={e=>{e.preventDefault();setDropTarget("__root__")}} onDragLeave={()=>setDropTarget(null)} onDrop={e=>drop(null,e)} style={{background:dropTarget==="__root__"?"rgba(91,110,232,0.2)":undefined}}><td colSpan={6} style={{fontSize:10,fontWeight:700,letterSpacing:".8px",color:"rgba(255,255,255,0.38)"}}>ROOT FILES ({root.length}) · DROP HERE TO MOVE OUT OF A FOLDER</td></tr>}
    {fileRows(root)}
    {!files.length&&!folders.length&&<tr><td colSpan={6} style={{padding:32,textAlign:"center",color:"rgba(255,255,255,0.35)"}}>No files yet. Hit the + button to upload!</td></tr>}
   </tbody>

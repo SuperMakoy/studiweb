@@ -27,8 +27,8 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body className={`font-sans antialiased`}>
+    <html lang="en" suppressHydrationWarning style={{ backgroundColor: "#07071a" }}>
+      <body className={`font-sans antialiased`} style={{ backgroundColor: "#07071a" }}>
         {children}
         <Analytics />
       </body>

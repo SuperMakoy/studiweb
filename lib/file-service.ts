@@ -616,6 +616,7 @@ export async function createFolder(name: string, color?: string): Promise<Folder
       updatedAt: Timestamp.now(),
     })
 
+    notifyStudentActivity(user.uid)
     return {
       id: folderRef.id,
       userId: user.uid,
@@ -664,6 +665,7 @@ export async function updateFolder(folderId: string, updates: { name?: string; c
       ...updates,
       updatedAt: Timestamp.now(),
     })
+    notifyStudentActivity(user.uid)
   } catch (error) {
     console.error("Error updating folder:", error)
     throw error
@@ -686,6 +688,7 @@ export async function deleteFolder(folderId: string): Promise<void> {
     // Delete the folder
     const folderDoc = doc(db, "users", user.uid, "folders", folderId)
     await deleteDoc(folderDoc)
+    notifyStudentActivity(user.uid)
   } catch (error) {
     console.error("Error deleting folder:", error)
     throw error
@@ -702,6 +705,7 @@ export async function moveFileToFolder(fileId: string, folderId: string | null):
       folderId: folderId,
       lastModified: Timestamp.now(),
     })
+    notifyStudentActivity(user.uid)
   } catch (error) {
     console.error("Error moving file to folder:", error)
     throw error
@@ -720,6 +724,7 @@ export async function moveMultipleFilesToFolder(fileIds: string[], folderId: str
         lastModified: Timestamp.now(),
       })
     }
+    notifyStudentActivity(user.uid)
   } catch (error) {
     console.error("Error moving files to folder:", error)
     throw error

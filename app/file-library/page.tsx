@@ -1,6 +1,7 @@
 "use client"
 import SmartFileSearch from "@/components/search/smart-file-search"
-import { useState, useEffect, useRef } from "react"
+import { groupLibraryFiles, libraryFileType, librarySize, sortLibraryItems } from "@/lib/library-view.mjs"
+import { useState, useEffect, useRef, Fragment, type DragEvent } from "react"
 import { 
   getUserFiles, 
   deleteMultipleFiles, 
@@ -179,6 +180,9 @@ export default function FileLibraryPage() {
   const [showUploadTrigger, setShowUploadTrigger] = useState(false)
   const fileInputTriggerRef = useRef<HTMLButtonElement>(null)
   const [dragOverFolderId, setDragOverFolderId] = useState<string | null>(null)
+  const [viewMode, setViewMode] = useState<"grid" | "details">("grid")
+  useEffect(() => { try { if (localStorage.getItem("studi:library-view") === "details") setViewMode("details") } catch {} }, [])
+  const changeView = (mode: "grid" | "details") => { setViewMode(mode); try { localStorage.setItem("studi:library-view", mode) } catch {} }
 
   useEffect(() => {
     if (loading) return
@@ -214,7 +218,7 @@ export default function FileLibraryPage() {
 
   const handleSearchChange = (fileName: string) => {
     const filtered = fileName.trim()
-      ? files.filter((f) => f.fileName.toLowerCase().includes(fileName.toLowerCase()))
+      ? files.filter((f) => (f.displayName || f.fileName).toLowerCase().includes(fileName.toLowerCase()) || f.fileName.toLowerCase().includes(fileName.toLowerCase()))
       : files
     setFilteredFiles(filtered)
   }
@@ -293,10 +297,10 @@ export default function FileLibraryPage() {
       await moveFileToFolder(fileId, folderId)
       // Update local state
       setFiles(prevFiles => prevFiles.map(f => 
-        f.id === fileId ? { ...f, folderId } : f
+        f.id === fileId ? { ...f, folderId, lastModified: new Date() } : f
       ))
       setFilteredFiles(prevFiles => prevFiles.map(f => 
-        f.id === fileId ? { ...f, folderId } : f
+        f.id === fileId ? { ...f, folderId, lastModified: new Date() } : f
       ))
     } catch (error) {
       console.error("Error moving file:", error)
@@ -304,15 +308,9 @@ export default function FileLibraryPage() {
     }
   }
 
-  // Get files that belong to a specific folder
-  const getFilesInFolderLocal = (folderId: string) => {
-    return filteredFiles.filter(f => f.folderId === folderId)
-  }
-
-  // Get files that are not in any folder (root level)
-  const getRootFiles = () => {
-    return filteredFiles.filter(f => !f.folderId)
-  }
+  const {root: rootFiles, groups: folderGroups} = groupLibraryFiles(filteredFiles, folders)
+  const getFilesInFolderLocal = (folderId: string) => folderGroups.get(folderId) || []
+  const getRootFiles = () => rootFiles
 
   const toggleFolderExpand = (folderId: string) => {
     const newExpanded = new Set(expandedFolders)
@@ -409,6 +407,18 @@ export default function FileLibraryPage() {
           background: rgba(91,110,232,0.15) !important;
         }
 
+        .fl-details-scroll { overflow-x:auto; border:1px solid rgba(255,255,255,0.08); border-radius:14px; background:rgba(255,255,255,0.025); }
+        .fl-details-table { width:100%; min-width:650px; border-collapse:collapse; font-size:12px; }
+        .fl-details-table th { text-align:left; color:rgba(255,255,255,0.48); font-size:11px; font-weight:600; background:rgba(255,255,255,0.035); }
+        .fl-details-table th,.fl-details-table td { padding:10px 12px; border-bottom:1px solid rgba(255,255,255,0.06); }
+        .fl-details-table tbody tr:hover { background:rgba(255,255,255,0.04); }
+        .fl-details-table tr:last-child td { border-bottom:none; }
+        .fl-details-table button:focus-visible,.fl-details-table a:focus-visible,.fl-view-toggle button:focus-visible { outline:2px solid #7f9fff; outline-offset:2px; }
+        .fl-detail-name { display:flex; align-items:center; gap:9px; min-width:0; color:#fff; text-decoration:none; }
+        .fl-detail-name span:last-child { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .fl-detail-meta { white-space:nowrap; color:rgba(255,255,255,0.55); }
+        .fl-detail-button { color:inherit; background:transparent; border:none; cursor:pointer; font:inherit; padding:0; text-align:left; }
+        .fl-view-toggle button:hover { color:#fff !important; }
         /* checkbox */
         .fl-checkbox { accent-color: #5B6EE8; }
 
@@ -492,6 +502,12 @@ export default function FileLibraryPage() {
             {/* Right: controls */}
             <div style={{ display:"flex", alignItems:"center", gap:10, flexWrap:"wrap" }}>
 
+              <div className="fl-view-toggle" role="group" aria-label="File view" style={{display:"flex",padding:3,gap:2,background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:9}}>
+                {(["grid","details"] as const).map(mode => <button key={mode} type="button" aria-pressed={viewMode===mode} onClick={()=>changeView(mode)} style={{display:"flex",alignItems:"center",gap:5,padding:"6px 9px",border:0,borderRadius:6,background:viewMode===mode?"rgba(91,110,232,0.22)":"transparent",color:viewMode===mode?"#b8c4ff":"rgba(255,255,255,0.48)",fontSize:12,fontWeight:600,fontFamily:"inherit",cursor:"pointer"}}>
+                  {mode==="grid"?<svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="6" height="6" rx="1"/><rect x="9" y="1" width="6" height="6" rx="1"/><rect x="1" y="9" width="6" height="6" rx="1"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>:<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M2 3h12M2 8h12M2 13h12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>}
+                  {mode==="grid"?"Grid":"Details"}
+                </button>)}
+              </div>
               {/* Select all */}
               <label style={{ display:"flex", alignItems:"center", gap:7, cursor:"pointer" }}>
                 <input
@@ -599,6 +615,10 @@ export default function FileLibraryPage() {
               <div style={{ display:"flex", alignItems:"center", justifyContent:"center", height:200, color:"rgba(255,255,255,0.35)", fontSize:14 }}>
                 Loading files…
               </div>
+            ) : viewMode === "details" ? (
+              <FileDetailsView files={filteredFiles} folders={folders} selectedFiles={selectedFiles} expandedFolders={expandedFolders}
+                onToggleSelection={handleToggleFile} onToggleFolder={toggleFolderExpand} onDeleteFolder={handleDeleteFolder}
+                onMove={handleDropOnFolder}/>
             ) : (
               <>
 
@@ -715,7 +735,7 @@ export default function FileLibraryPage() {
                     )
                   }
                   
-                  if (rootFiles.length === 0) return null
+                  if (rootFiles.length === 0 && folders.length === 0) return null
                   
                   return (
                     <div
@@ -737,7 +757,7 @@ export default function FileLibraryPage() {
                     >
                       {folders.length > 0 && (
                         <div style={{ fontSize:10, fontWeight:700, color:"rgba(255,255,255,0.3)", textTransform:"uppercase", letterSpacing:"1.5px", marginBottom:14 }}>
-                          Files ({rootFiles.length})
+                          Files ({rootFiles.length}){rootFiles.length===0?" · Drop files here":""}
                         </div>
                       )}
                       <DarkFileGrid
@@ -854,4 +874,46 @@ function DarkFileGrid({
       })}
     </div>
   )
+}
+
+type LibrarySortKey = "name" | "modified" | "type" | "size"
+function FileDetailsView({files,folders,selectedFiles,expandedFolders,onToggleSelection,onToggleFolder,onDeleteFolder,onMove}:{
+ files:StudyFile[]; folders:Folder[]; selectedFiles:Set<string>; expandedFolders:Set<string>;
+ onToggleSelection:(id:string)=>void; onToggleFolder:(id:string)=>void; onDeleteFolder:(id:string)=>void;
+ onMove:(folderId:string|null,fileId:string)=>void
+}) {
+ const [sortKey,setSortKey]=useState<LibrarySortKey>("name")
+ const [direction,setDirection]=useState<"asc"|"desc">("asc")
+ const [dropTarget,setDropTarget]=useState<string|null>(null)
+ const {root,groups}=groupLibraryFiles(files,folders)
+ const sort=(key:LibrarySortKey)=>{if(sortKey===key)setDirection(d=>d==="asc"?"desc":"asc");else{setSortKey(key);setDirection(key==="modified"?"desc":"asc")}}
+ const date=(value:Date)=>value instanceof Date&&Number.isFinite(value.getTime())?value.toLocaleString(undefined,{year:"numeric",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"—"
+ const fileRows=(items:StudyFile[],nested=false)=>sortLibraryItems(items.map(file=>({file,name:file.displayName||file.fileName,modified:file.lastModified||file.uploadedAt,type:libraryFileType(file),size:file.fileSize})),sortKey,direction).map(item=>{
+  const file=item.file,selected=selectedFiles.has(file.id),accent=item.type==="PDF document"?"#f1948a":item.type==="Word document"?"#5dade2":"#7f9fff"
+  return <tr key={file.id} draggable onDragStart={e=>{e.dataTransfer.setData("text/plain",file.id);e.dataTransfer.effectAllowed="move"}} style={{background:selected?"rgba(91,110,232,0.13)":undefined}}>
+    <td style={{width:36}}><input type="checkbox" className="fl-checkbox" checked={selected} onChange={()=>onToggleSelection(file.id)} aria-label={"Select "+item.name}/></td>
+    <td style={{maxWidth:0,width:"44%",paddingLeft:nested?32:12}}><a className="fl-detail-name" href={"/file-library/"+file.id} title={item.name}><span style={{display:"inline-flex",alignItems:"center",justifyContent:"center",width:26,height:28,borderRadius:7,flexShrink:0,background:accent+"33",fontSize:15}}>📄</span><span>{item.name}</span></a></td>
+    <td className="fl-detail-meta">{date(item.modified)}</td><td className="fl-detail-meta">{item.type}</td><td className="fl-detail-meta" style={{textAlign:"right",fontVariantNumeric:"tabular-nums"}}>{librarySize(item.size)}</td><td/>
+  </tr>
+ })
+ const folderRows=sortLibraryItems(folders.map(folder=>({folder,name:folder.name,modified:folder.updatedAt,type:"File folder"})),sortKey,direction)
+ const drop=(id:string|null,e:DragEvent)=>{e.preventDefault();setDropTarget(null);const fileId=e.dataTransfer.getData("text/plain");if(files.some(file=>file.id===fileId&&(file.folderId||null)!==id))onMove(id,fileId)}
+ return <div className="fl-details-scroll"><table className="fl-details-table">
+  <thead><tr><th aria-label="Selection"/>{([{key:"name",label:"Name"},{key:"modified",label:"Date modified"},{key:"type",label:"Type"},{key:"size",label:"Size"}] as const).map(column=><th key={column.key} aria-sort={sortKey===column.key?(direction==="asc"?"ascending":"descending"):"none"} style={{textAlign:column.key==="size"?"right":"left",whiteSpace:"nowrap"}}><button type="button" className="fl-detail-button" onClick={()=>sort(column.key)}>{column.label}{sortKey===column.key?(direction==="asc"?" ↑":" ↓"):""}</button></th>)}<th aria-label="Actions"/></tr></thead>
+  <tbody>
+   {folderRows.map(item=>{
+    const folder=item.folder,children=groups.get(folder.id)||[],expanded=expandedFolders.has(folder.id)
+    return <Fragment key={folder.id}>
+     <tr onDragOver={e=>{e.preventDefault();setDropTarget(folder.id)}} onDragLeave={()=>setDropTarget(null)} onDrop={e=>drop(folder.id,e)} style={{background:dropTarget===folder.id?"rgba(91,110,232,0.2)":undefined}}>
+      <td/><td style={{maxWidth:0,width:"44%"}}><button type="button" className="fl-detail-name fl-detail-button" title={folder.name} aria-expanded={expanded} onClick={()=>onToggleFolder(folder.id)} style={{width:"100%",color:"#fff"}}><span style={{color:"#a9a9be",width:9,flexShrink:0}}>{expanded?"⌄":"›"}</span><FolderIcon size={25} color={folder.color}/><span>{folder.name} <small style={{color:"rgba(255,255,255,0.35)"}}>({children.length})</small></span></button></td>
+      <td className="fl-detail-meta">{date(item.modified)}</td><td className="fl-detail-meta">File folder</td><td className="fl-detail-meta" style={{textAlign:"right"}}>—</td><td><button type="button" title="Delete folder" aria-label={"Delete folder "+folder.name} onClick={()=>onDeleteFolder(folder.id)} style={{background:"rgba(255,107,107,0.1)",border:"1px solid rgba(255,107,107,0.25)",color:"#ff8f8f",borderRadius:6,width:22,height:22,cursor:"pointer"}}>×</button></td>
+     </tr>
+     {expanded&&(children.length?fileRows(children,true):<tr><td/><td colSpan={5} style={{paddingLeft:44,color:"rgba(255,255,255,0.35)"}}>Empty folder</td></tr>)}
+    </Fragment>
+   })}
+   {folders.length>0&&<tr onDragOver={e=>{e.preventDefault();setDropTarget("__root__")}} onDragLeave={()=>setDropTarget(null)} onDrop={e=>drop(null,e)} style={{background:dropTarget==="__root__"?"rgba(91,110,232,0.2)":undefined}}><td colSpan={6} style={{fontSize:10,fontWeight:700,letterSpacing:".8px",color:"rgba(255,255,255,0.38)"}}>ROOT FILES ({root.length}) · DROP HERE TO MOVE OUT OF A FOLDER</td></tr>}
+   {fileRows(root)}
+   {!files.length&&!folders.length&&<tr><td colSpan={6} style={{padding:32,textAlign:"center",color:"rgba(255,255,255,0.35)"}}>No files yet. Hit the + button to upload!</td></tr>}
+  </tbody>
+ </table></div>
 }

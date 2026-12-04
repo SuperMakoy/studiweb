@@ -4,7 +4,8 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { auth } from "@/lib/firebase"
 import { useState, useEffect } from "react"
-import { getUserFiles, getQuizHistory, STUDENT_ACTIVITY_CHANGED } from "@/lib/file-service"
+import { getUserFiles, getUserFolders, getQuizHistory, STUDENT_ACTIVITY_CHANGED, type Folder } from "@/lib/file-service"
+import { groupLibraryFiles } from "@/lib/library-view.mjs"
 import { useAuth } from "@/hooks/use-auth"
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -13,6 +14,7 @@ interface RecentFile {
   fileName: string
   displayName?: string
   fileSize: number
+  folderId?: string | null
 }
 
 // ─── File Tree Item ───────────────────────────────────────────────────────────
@@ -74,6 +76,8 @@ export default function Sidebar() {
   const uid = user?.uid
   const [filesOpen, setFilesOpen] = useState(true)
   const [allFiles, setAllFiles] = useState<RecentFile[]>([])
+  const [folders, setFolders] = useState<Folder[]>([])
+  const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(new Set())
   const [loadingFiles, setLoadingFiles] = useState(true)
   const [quizCount, setQuizCount] = useState<number | null>(null)
 
@@ -82,6 +86,8 @@ export default function Sidebar() {
     if (authLoading) return
     if (!uid) {
       setAllFiles([])
+      setFolders([])
+      setCollapsedFolders(new Set())
       setQuizCount(null)
       setLoadingFiles(false)
       setActivityError(false)
@@ -90,6 +96,8 @@ export default function Sidebar() {
     let disposed = false
     let sequence = 0
     setAllFiles([])
+    setFolders([])
+    setCollapsedFolders(new Set())
     setQuizCount(null)
     setLoadingFiles(true)
     setActivityError(false)
@@ -97,13 +105,14 @@ export default function Sidebar() {
     async function refresh() {
       const request = ++sequence
       try {
-        const files = await getUserFiles()
+        const [files, nextFolders] = await Promise.all([getUserFiles(), getUserFolders()])
         if (disposed || request !== sequence || auth.currentUser?.uid !== uid) return
         const history = await getQuizHistory(files)
         if (disposed || request !== sequence || auth.currentUser?.uid !== uid) return
         setAllFiles([...files].sort((a, b) =>
           (b.lastModified ?? b.uploadedAt).getTime() - (a.lastModified ?? a.uploadedAt).getTime()
         ))
+        setFolders(nextFolders)
         setQuizCount(history.length)
         setActivityError(false)
       } catch {
@@ -127,6 +136,13 @@ export default function Sidebar() {
 
   const fileLibActive = pathname === "/file-library" || pathname.startsWith("/file-library/")
   const activeFileId = pathname.startsWith("/file-library/") ? pathname.split("/file-library/")[1] : null
+
+  const {root: rootFiles, groups: folderGroups} = groupLibraryFiles(allFiles, folders)
+  const toggleFolder = (id: string) => setCollapsedFolders(previous => {
+    const next = new Set(previous)
+    if (next.has(id)) next.delete(id); else next.add(id)
+    return next
+  })
 
   const handleLogout = async () => {
     await auth.signOut()
@@ -244,7 +260,7 @@ export default function Sidebar() {
                 File Library
               </Link>
 
-              {!loadingFiles && allFiles.length > 0 && (
+              {!loadingFiles && (allFiles.length > 0 || folders.length > 0) && (
                 <button
                   className="chevron-btn"
                   onClick={() => setFilesOpen((v) => !v)}
@@ -268,16 +284,28 @@ export default function Sidebar() {
                     ))
                   ) : activityError ? (
                     <div style={{ padding: "5px 8px 5px 18px", fontSize: 11, color: "rgba(255,255,255,0.4)" }}>Files unavailable</div>
-                  ) : allFiles.length === 0 ? (
+                  ) : allFiles.length === 0 && folders.length === 0 ? (
                     <div style={{ padding: "5px 8px 5px 18px", fontSize: 11, color: "rgba(255,255,255,0.18)", fontStyle: "italic" }}>
                       No files yet
                     </div>
                   ) : (
-                    allFiles.map((file) => (
-                      <div key={file.id} className="file-tree-item">
-                        <FileTreeItem file={file} active={activeFileId === file.id} />
-                      </div>
-                    ))
+                    <>
+                      {folders.map(folder => {
+                        const children = folderGroups.get(folder.id) || []
+                        const expanded = !collapsedFolders.has(folder.id)
+                        return <div key={folder.id} className="file-tree-item">
+                          <button type="button" aria-expanded={expanded} title={folder.name} onClick={() => toggleFolder(folder.id)} style={{display:"flex",alignItems:"center",gap:5,padding:"5px 6px 5px 8px",width:"100%",background:"transparent",border:0,color:"rgba(255,255,255,0.65)",fontSize:11,fontFamily:"inherit",cursor:"pointer",textAlign:"left"}}>
+                            <svg width="9" height="9" viewBox="0 0 10 10" fill="none" style={{flexShrink:0,transform:expanded?"rotate(90deg)":"none",transition:"transform .15s"}}><path d="M3 2l3 3-3 3" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                            <svg width="13" height="12" viewBox="0 0 16 14" fill="none" style={{flexShrink:0,color:folder.color||"#F5A623"}}><path d="M1.5 3a1 1 0 0 1 1-1H6l1.5 2H13.5a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1Z" fill="currentColor" opacity=".8"/></svg>
+                            <span style={{flex:1,minWidth:0,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{folder.name}</span><span style={{fontSize:9,opacity:.55}}>{children.length}</span>
+                          </button>
+                          {expanded && <div style={{marginLeft:13,borderLeft:"1px solid rgba(255,255,255,0.08)"}}>
+                            {children.length ? children.map(file => <FileTreeItem key={file.id} file={file} active={activeFileId === file.id}/>) : <div style={{fontSize:10,padding:"5px 10px",color:"rgba(255,255,255,0.25)"}}>Empty</div>}
+                          </div>}
+                        </div>
+                      })}
+                      {rootFiles.map(file => <div key={file.id} className="file-tree-item"><FileTreeItem file={file} active={activeFileId === file.id}/></div>)}
+                    </>
                   )}
                 </div>
               </div>

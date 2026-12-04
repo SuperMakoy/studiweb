@@ -1,4 +1,6 @@
 "use client"
+
+import StudentBreadcrumb from "@/components/dashboard/student-breadcrumb"
 import SmartFileSearch from "@/components/search/smart-file-search"
 import { groupLibraryFiles, libraryFileType, librarySize, sortLibraryItems } from "@/lib/library-view.mjs"
 import { useState, useEffect, useRef, Fragment, type DragEvent } from "react"
@@ -430,6 +432,9 @@ export default function FileLibraryPage() {
           .fl-mobile-scroll-controls button { min-width:40px; min-height:36px; border:1px solid rgba(255,255,255,0.12); background:rgba(91,110,232,0.12); color:#b8c4ff; border-radius:8px; cursor:pointer; font-size:16px; }
           .fl-mobile-move { display:block; color:#b8c4ff; background:#191933; border:1px solid rgba(91,110,232,0.35); border-radius:8px; padding:8px; font:inherit; font-size:12px; max-width:100%; }
           .fl-library-content { padding:18px 16px !important; min-width:0; }
+          .fl-page .fl-topbar { padding:12px 16px !important; }
+          .fl-topbar-controls { width:100%; min-width:0; gap:8px !important; }
+          .fl-search-wrap { flex:1; min-width:0 !important; }
         }
         /* checkbox */
         .fl-checkbox { accent-color: #5B6EE8; }
@@ -493,7 +498,7 @@ export default function FileLibraryPage() {
         <div style={{ flex:1, display:"flex", flexDirection:"column", overflow:"hidden", position:"relative", zIndex:1, minWidth:0 }} className="pt-14 md:pt-0">
 
           {/* ── Top bar ── */}
-          <div style={{
+          <div className="fl-topbar" style={{
             display:"flex", alignItems:"center", justifyContent:"space-between",
             padding:"16px 28px",
             borderBottom:"1px solid rgba(255,255,255,0.05)",
@@ -501,6 +506,7 @@ export default function FileLibraryPage() {
             position:"sticky", top:0, zIndex:20,
             gap: 12, flexWrap: "wrap",
           }}>
+            <div style={{flexBasis:"100%",minWidth:0}}><StudentBreadcrumb items={[{label:"File Library"}]}/></div>
             {/* Left: title + count */}
             <div>
               <h1 style={{ fontFamily:"'Syne', sans-serif", fontSize:20, fontWeight:800, color:"#fff", margin:0 }}>
@@ -512,7 +518,7 @@ export default function FileLibraryPage() {
             </div>
 
             {/* Right: controls */}
-            <div style={{ display:"flex", alignItems:"center", gap:10, flexWrap:"wrap" }}>
+            <div className="fl-topbar-controls" style={{ display:"flex", alignItems:"center", gap:10, flexWrap:"wrap" }}>
 
               <div className="fl-view-toggle" role="group" aria-label="File view" style={{display:"flex",padding:3,gap:2,background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:9}}>
                 {(["grid","details"] as const).map(mode => <button key={mode} type="button" aria-pressed={viewMode===mode} onClick={()=>changeView(mode)} style={{display:"flex",alignItems:"center",gap:5,padding:"6px 9px",border:0,borderRadius:6,background:viewMode===mode?"rgba(91,110,232,0.22)":"transparent",color:viewMode===mode?"#b8c4ff":"rgba(255,255,255,0.48)",fontSize:12,fontWeight:600,fontFamily:"inherit",cursor:"pointer"}}>

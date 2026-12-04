@@ -1,5 +1,7 @@
 "use client"
 
+import StudentBreadcrumb from "@/components/dashboard/student-breadcrumb"
+
 import { useState, useEffect } from "react"
 import { updateProfile } from "firebase/auth"
 import { auth } from "@/lib/firebase"
@@ -104,8 +106,14 @@ export default function StudentProfilePage() {
         .sp { font-family: 'DM Sans', sans-serif; }
         @media (max-width:767px) {
           .sp-profile-content { padding:16px !important; }
-          .sp-profile-hero { padding:20px !important; gap:16px !important; }
-          .sp-profile-hero h1,.sp-profile-hero p { overflow-wrap:anywhere; }
+          .sp-profile-hero { padding:20px !important; gap:16px !important; display:grid !important; grid-template-columns:56px minmax(0,1fr); }
+          .sp-profile-avatar { width:56px !important; height:56px !important; font-size:22px !important; }
+          .sp-profile-identity { min-width:0; }
+          .sp-profile-hero h1 { font-size:20px !important; overflow-wrap:normal; word-break:normal; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+          .sp-profile-hero p { overflow-wrap:anywhere; }
+          .sp-profile-level { white-space:nowrap; font-size:9px !important; letter-spacing:.5px !important; }
+          .sp-profile-progress { grid-column:1/-1; border-top:1px solid rgba(255,255,255,0.08); padding-top:14px; width:100%; text-align:left !important; min-width:0 !important; }
+          .sp-profile-progress-track { width:100% !important; }
           .sp-profile-stats { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
           .sp-stat-card { min-width:0; padding:14px !important; }
         }
@@ -208,13 +216,7 @@ export default function StudentProfilePage() {
             background: "rgba(7,7,26,0.9)", backdropFilter: "blur(12px)",
             position: "sticky", top: 0, zIndex: 10, flexWrap: "wrap", gap: 10,
           }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: "rgba(255,255,255,0.3)" }}>
-                <span>Dashboard</span>
-                <span>›</span>
-                <span style={{ color: "#9baeff", fontWeight: 600 }}>Profile</span>
-              </div>
-            </div>
+            <StudentBreadcrumb items={[{label:"Profile"}]}/>
 
             {/* Unsaved indicator */}
             {hasChanges && (
@@ -262,7 +264,7 @@ export default function StudentProfilePage() {
                 }} />
 
                 {/* Avatar */}
-                <div style={{
+                <div className="sp-profile-avatar" style={{
                   width: 72, height: 72, borderRadius: "50%",
                   background: "linear-gradient(135deg, #5B6EE8, #7b5ea7)",
                   display: "flex", alignItems: "center", justifyContent: "center",
@@ -273,15 +275,15 @@ export default function StudentProfilePage() {
                   {initials}
                 </div>
 
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{
+                <div className="sp-profile-identity" style={{ flex: 1, minWidth: 0 }}>
+                  <div className="sp-profile-level" style={{
                     display: "inline-flex", alignItems: "center", gap: 6,
                     fontSize: 10, fontWeight: 700, letterSpacing: "1px", textTransform: "uppercase",
                     color: "#FFD43B", background: "rgba(255,212,59,0.15)",
                     border: "1px solid rgba(255,212,59,0.25)", borderRadius: 100,
                     padding: "3px 10px", marginBottom: 8,
                   }}>
-                    Level {level} Learner
+                    {loadingStats ? "Loading level…" : `Level ${level} Learner`}
                   </div>
                   <h1 style={{ fontFamily: "'Syne', sans-serif", fontSize: 24, fontWeight: 800, color: "#fff", margin: "0 0 4px", letterSpacing: -0.5 }}>
                     {displayName || email?.split("@")[0] || "Student"}
@@ -290,12 +292,12 @@ export default function StudentProfilePage() {
                 </div>
 
                 {/* Level progress */}
-                <div style={{ flexShrink: 0, textAlign: "center", minWidth: 100 }}>
+                <div className="sp-profile-progress" style={{ flexShrink: 0, textAlign: "center", minWidth: 100 }}>
                   <div style={{ fontFamily: "'Syne', sans-serif", fontSize: 32, fontWeight: 800, color: "#FFD43B", lineHeight: 1 }}>
                     {loadingStats ? "—" : stats.totalPoints.toLocaleString()}
                   </div>
                   <div style={{ fontSize: 11, color: "rgba(255,255,255,0.35)", marginTop: 4 }}>total points</div>
-                  <div style={{ marginTop: 8, height: 4, background: "rgba(255,255,255,0.1)", borderRadius: 100, overflow: "hidden", width: 100 }}>
+                  <div className="sp-profile-progress-track" style={{ marginTop: 8, height: 4, background: "rgba(255,255,255,0.1)", borderRadius: 100, overflow: "hidden", width: 100 }}>
                     <div
                       className="sp-xp-fill"
                       style={{
@@ -307,7 +309,7 @@ export default function StudentProfilePage() {
                     />
                   </div>
                   <div style={{ fontSize: 10, color: "rgba(255,255,255,0.25)", marginTop: 4 }}>
-                    {500 - pointsInLevel} pts to level {level + 1}
+                    {loadingStats ? "Loading progress…" : `${500 - pointsInLevel} pts to level ${level + 1}`}
                   </div>
                 </div>
               </div>

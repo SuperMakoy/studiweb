@@ -1,5 +1,7 @@
 "use client"
 
+import StudentBreadcrumb from "@/components/dashboard/student-breadcrumb"
+
 import { useState, useEffect } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -12,7 +14,7 @@ import {
 } from "@/lib/file-service"
 import { useAuth } from "@/hooks/use-auth"
 import Sidebar from "@/components/dashboard/sidebar"
-import DashboardHeader from "@/components/dashboard/header"
+import { libraryFileType } from "@/lib/library-view.mjs"
 import MobileHeaderNav from "@/components/dashboard/mobile-header-nav"
 import QuizCustomizationModal, {
   type QuizCustomizationConfig,
@@ -52,6 +54,19 @@ const STYLES = `
   .fpc-action-btn { transition: all .2s; cursor: pointer; font-family: inherit; }
   .fpc-action-btn:hover:not(:disabled) { transform: translateY(-2px); }
   .fpc-action-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .fpc-file-meta { min-width:0; overflow-wrap:anywhere; }
+  @media (max-width:767px) {
+    .fpc-wrap > main { padding-top:0 !important; margin-top:56px !important; min-width:0; }
+    .fpc-top { padding:12px 16px !important; gap:8px; }
+    .fpc-content { padding:16px !important; }
+    .fpc-hero { padding:16px !important; gap:12px !important; flex-wrap:nowrap !important; }
+    .fpc-hero-icon { width:48px !important; height:48px !important; border-radius:12px !important; font-size:25px !important; }
+    .fpc-hero h1 { font-size:16px !important; white-space:normal !important; overflow-wrap:anywhere; }
+    .fpc-file-meta { gap:6px 12px !important; }
+    .fpc-actions { grid-template-columns:repeat(3,minmax(0,1fr)) !important; gap:8px !important; }
+    .fpc-action-btn { padding:12px 4px !important; min-width:0; min-height:96px; font-size:11px !important; gap:6px !important; text-align:center; justify-content:flex-start; }
+    .fpc-action-btn > span:first-child { font-size:22px !important; }
+  }
   @keyframes fpcBlob {
     0%,100% { transform: scale(1); }
     50% { transform: scale(1.07); }
@@ -198,7 +213,7 @@ export default function FilePreviewClient({ fileId }: FilePreviewClientProps) {
           className="pt-14 md:pt-0"
         >
           {/* ── Top bar ── */}
-          <div
+          <div className="fpc-top"
             style={{
               display: "flex",
               alignItems: "center",
@@ -212,47 +227,16 @@ export default function FilePreviewClient({ fileId }: FilePreviewClientProps) {
               zIndex: 10,
             }}
           >
-            <Link
-              href="/file-library"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 6,
-                fontSize: 13,
-                fontWeight: 600,
-                color: "rgba(255,255,255,0.5)",
-                textDecoration: "none",
-                transition: "color .2s",
-              }}
-            >
-              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-                <path d="M9 2L4 7l5 5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              File Library
+            <StudentBreadcrumb items={[{label:"File Library",href:"/file-library"},{label:"File Details"}]}/>
+            <Link href="/profile" aria-label="Open profile" style={{width:36,height:36,borderRadius:"50%",background:"linear-gradient(135deg,#5B6EE8,#7b5ea7)",display:"flex",alignItems:"center",justifyContent:"center",fontWeight:800,fontSize:14,color:"#fff",textDecoration:"none",flexShrink:0}}>
+              {(user?.displayName?.trim() || user?.email || "U")[0].toUpperCase()}
             </Link>
-
-            <div
-              style={{
-                width: 36,
-                height: 36,
-                borderRadius: "50%",
-                background: "linear-gradient(135deg,#51CF66,#37b24d)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontWeight: 800,
-                fontSize: 14,
-                color: "#fff",
-              }}
-            >
-              M
-            </div>
           </div>
 
-          <div style={{ padding: "28px" }}>
+          <div className="fpc-content" style={{ padding: "28px" }}>
 
             {/* ── File hero ── */}
-            <div
+            <div className="fpc-hero"
               style={{
                 background: "rgba(255,255,255,0.03)",
                 border: "1px solid rgba(255,255,255,0.07)",
@@ -265,7 +249,7 @@ export default function FilePreviewClient({ fileId }: FilePreviewClientProps) {
                 flexWrap: "wrap",
               }}
             >
-              <div
+              <div className="fpc-hero-icon"
                 style={{
                   width: 72,
                   height: 72,
@@ -295,11 +279,11 @@ export default function FilePreviewClient({ fileId }: FilePreviewClientProps) {
                 >
                   {file.displayName || file.fileName}
                 </h1>
-                <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
+                <div className="fpc-file-meta" style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
                   {[
                     { label: "Size",     value: formatFileSize(file.fileSize) },
                     { label: "Uploaded", value: new Date(file.uploadedAt).toLocaleDateString() },
-                    { label: "Type",     value: file.fileType || "Unknown" },
+                    { label: "Type",     value: libraryFileType(file) },
                   ].map((m) => (
                     <div key={m.label} style={{ fontSize: 12, color: "rgba(255,255,255,0.4)" }}>
                       <span style={{ color: "rgba(255,255,255,0.2)" }}>{m.label}: </span>
@@ -311,7 +295,7 @@ export default function FilePreviewClient({ fileId }: FilePreviewClientProps) {
             </div>
 
             {/* ── Action buttons ── */}
-            <div
+            <div className="fpc-actions"
               style={{
                 display: "grid",
                 gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",

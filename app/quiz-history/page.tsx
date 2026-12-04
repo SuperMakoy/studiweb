@@ -1,4 +1,6 @@
 "use client"
+
+import StudentBreadcrumb from "@/components/dashboard/student-breadcrumb"
 import { useState, useEffect } from "react"
 import Link from "next/link"
 import { getAllQuizHistory, type QuizHistory } from "@/lib/file-service"
@@ -140,12 +142,7 @@ export default function QuizHistoryPage() {
             flexWrap: "wrap", gap: 16
           }}>
             <div>
-              <Link href="/dashboard" style={{ textDecoration:"none", color:"#7f9fff", fontSize:12, display:"flex", alignItems:"center", gap:6, marginBottom:4 }}>
-                <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
-                  <path d="M7.5 9L4.5 6l3-3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-                Back to Dashboard
-              </Link>
+              <StudentBreadcrumb items={[{label:"Quiz History"}]}/>
               <h1 style={{ fontFamily:"'Syne', sans-serif", fontSize:22, fontWeight:800, color:"#fff", margin:0 }}>
                 Quiz History
               </h1>

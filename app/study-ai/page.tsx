@@ -1,4 +1,6 @@
 "use client"
+
+import StudentBreadcrumb from "@/components/dashboard/student-breadcrumb"
 import { Construction } from "lucide-react"
 import Sidebar from "@/components/dashboard/sidebar"
 import MobileHeaderNav from "@/components/dashboard/mobile-header-nav"
@@ -104,6 +106,7 @@ export default function StudyAiPage() {
             }}
           >
             <div>
+              <StudentBreadcrumb items={[{label:"Study with AI"}]}/>
               <h1
                 style={{
                   fontFamily: "'Syne', sans-serif",

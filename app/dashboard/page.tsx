@@ -1,4 +1,6 @@
 "use client"
+
+import StudentBreadcrumb from "@/components/dashboard/student-breadcrumb"
 import { useState, useEffect } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -317,6 +319,7 @@ export default function DashboardPage() {
 
         <main style={{ flex:1, overflow:"auto", position:"relative", zIndex:1, display:"flex", flexDirection:"column" }} className="studi-dashboard-main pt-14 md:pt-0">
 
+          <div style={{padding:"12px 28px",borderBottom:"1px solid rgba(255,255,255,0.05)",flexShrink:0}}><StudentBreadcrumb/></div>
           {/* Top bar */}
           <div className="studi-dashboard-top" style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"18px 28px", borderBottom:"1px solid rgba(255,255,255,0.05)", background:"rgba(7,7,26,0.85)", backdropFilter:"blur(12px)", position:"sticky", top:0, zIndex:10 }}>
             <div className="studi-dashboard-search" style={{ display:"flex", alignItems:"center", gap:10, background:"rgba(255,255,255,0.05)", border:"1px solid rgba(255,255,255,0.09)", borderRadius:100, padding:"8px 16px", minWidth:220, position:"relative" }}>

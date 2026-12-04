@@ -1,4 +1,6 @@
 "use client"
+
+import StudentBreadcrumb from "@/components/dashboard/student-breadcrumb"
 import { useParams, useSearchParams } from "next/navigation"
 import { useEffect, useState } from "react"
 import { useAuth } from "@/hooks/use-auth"
@@ -89,6 +91,7 @@ export default function QuizPage() {
             fontFamily: "'DM Sans', 'Segoe UI', sans-serif",
           }}
         >
+          <div style={{position:"absolute",top:16,left:16,right:16,zIndex:2}}><StudentBreadcrumb interactive={false} items={[{label:"File Library"},{label:"Quiz"}]}/></div>
           {/* Ambient blobs */}
           <div
             className="qp-blob"
@@ -122,7 +125,7 @@ export default function QuizPage() {
             }}
           />
 
-          <div style={{ textAlign: "center", position: "relative", zIndex: 1 }}>
+          <div style={{ textAlign: "center", position: "relative", zIndex: 1, width:"100%", maxWidth:360, margin:"0 auto" }}>
             {/* Spinner ring */}
             <div
               style={{
@@ -184,11 +187,13 @@ export default function QuizPage() {
                 fontSize: 13,
                 color: "rgba(255,255,255,0.4)",
                 maxWidth: 300,
+                width: "100%",
+                margin: "0 auto",
+                textAlign: "center",
                 lineHeight: 1.6,
               }}
             >
-              Extracting and analyzing your study material. This takes a few
-              seconds.
+              Extracting and analyzing your study material.
             </p>
 
             {/* Animated dots */}
@@ -373,12 +378,13 @@ export default function QuizPage() {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          padding: "24px 16px",
+          padding: "56px 16px 24px",
           position: "relative",
           overflow: "hidden",
         }}
       >
-        {/* Ambient blobs */}
+        <div style={{position:"absolute",top:16,left:16,right:16,zIndex:2}}><StudentBreadcrumb interactive={false} items={[{label:"File Library"},{label:"Quiz"}]}/></div>
+          {/* Ambient blobs */}
         <div
           className="qp-blob"
           style={{

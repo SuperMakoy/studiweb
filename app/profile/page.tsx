@@ -102,6 +102,13 @@ export default function StudentProfilePage() {
         @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Syne:wght@700;800&display=swap');
         .sp * { box-sizing: border-box; }
         .sp { font-family: 'DM Sans', sans-serif; }
+        @media (max-width:767px) {
+          .sp-profile-content { padding:16px !important; }
+          .sp-profile-hero { padding:20px !important; gap:16px !important; }
+          .sp-profile-hero h1,.sp-profile-hero p { overflow-wrap:anywhere; }
+          .sp-profile-stats { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+          .sp-stat-card { min-width:0; padding:14px !important; }
+        }
 
         @keyframes spBlob { 0%,100%{transform:scale(1)}50%{transform:scale(1.07)} }
         .sp-blob { animation: spBlob ease-in-out infinite; position: fixed; border-radius: 50%; filter: blur(80px); pointer-events: none; z-index: 0; }
@@ -226,12 +233,12 @@ export default function StudentProfilePage() {
           </div>
 
           {/* Main content */}
-          <main style={{ flex: 1, overflowY: "auto", padding: "24px" }}>
+          <main className="sp-profile-content" style={{ flex: 1, overflowY: "auto", padding: "24px" }}>
             <div style={{ maxWidth: 680, margin: "0 auto" }}>
 
               {/* Profile hero */}
               <div
-                className="sp-fadeup sp-fadeup-1"
+                className="sp-fadeup sp-fadeup-1 sp-profile-hero"
                 style={{
                   background: "linear-gradient(135deg, rgba(91,110,232,0.18) 0%, rgba(91,110,232,0.06) 100%)",
                   border: "1px solid rgba(91,110,232,0.22)",
@@ -307,7 +314,7 @@ export default function StudentProfilePage() {
 
               {/* Stats row */}
               <div
-                className="sp-fadeup sp-fadeup-1"
+                className="sp-fadeup sp-fadeup-1 sp-profile-stats"
                 style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12, marginBottom: 20 }}
               >
                 {[

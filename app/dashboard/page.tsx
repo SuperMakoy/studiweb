@@ -279,6 +279,13 @@ export default function DashboardPage() {
         @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Syne:wght@700;800&display=swap');
         .studi-db * { box-sizing: border-box; margin: 0; padding: 0; }
         .studi-db { font-family: 'DM Sans', 'Segoe UI', sans-serif; }
+        @media (max-width:767px) {
+          .studi-db > main.studi-dashboard-main { padding-top:0 !important; margin-top:56px !important; min-width:0; }
+          .studi-dashboard-top { padding:12px 16px !important; gap:10px; flex-shrink:0; }
+          .studi-dashboard-search { min-width:0 !important; flex:1; }
+          .studi-dashboard-search input { min-width:0; }
+          .studi-dashboard-top-actions { flex-shrink:0; gap:8px !important; }
+        }
 
         @keyframes blobPulse { 0%,100%{transform:scale(1)}50%{transform:scale(1.08)} }
         .studi-blob { position:fixed; border-radius:50%; filter:blur(80px); pointer-events:none; z-index:0; animation:blobPulse ease-in-out infinite; }
@@ -308,11 +315,11 @@ export default function DashboardPage() {
         <MobileHeaderNav />
         <Sidebar />
 
-        <main style={{ flex:1, overflow:"auto", position:"relative", zIndex:1, display:"flex", flexDirection:"column" }} className="pt-14 md:pt-0">
+        <main style={{ flex:1, overflow:"auto", position:"relative", zIndex:1, display:"flex", flexDirection:"column" }} className="studi-dashboard-main pt-14 md:pt-0">
 
           {/* Top bar */}
-          <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"18px 28px", borderBottom:"1px solid rgba(255,255,255,0.05)", background:"rgba(7,7,26,0.85)", backdropFilter:"blur(12px)", position:"sticky", top:0, zIndex:10 }}>
-            <div style={{ display:"flex", alignItems:"center", gap:10, background:"rgba(255,255,255,0.05)", border:"1px solid rgba(255,255,255,0.09)", borderRadius:100, padding:"8px 16px", minWidth:220, position:"relative" }}>
+          <div className="studi-dashboard-top" style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"18px 28px", borderBottom:"1px solid rgba(255,255,255,0.05)", background:"rgba(7,7,26,0.85)", backdropFilter:"blur(12px)", position:"sticky", top:0, zIndex:10 }}>
+            <div className="studi-dashboard-search" style={{ display:"flex", alignItems:"center", gap:10, background:"rgba(255,255,255,0.05)", border:"1px solid rgba(255,255,255,0.09)", borderRadius:100, padding:"8px 16px", minWidth:220, position:"relative" }}>
               <svg width="14" height="14" viewBox="0 0 14 14" fill="none" style={{ opacity:.4 }}>
                 <circle cx="6" cy="6" r="4.5" stroke="#fff" strokeWidth="1.3" />
                 <path d="M9.5 9.5l2.5 2.5" stroke="#fff" strokeWidth="1.3" strokeLinecap="round" />
@@ -343,21 +350,21 @@ export default function DashboardPage() {
                 </div>
               )}
             </div>
-            <div style={{ display:"flex", alignItems:"center", gap:14 }}>
+            <div className="studi-dashboard-top-actions" style={{ display:"flex", alignItems:"center", gap:14 }}>
               <div style={{ width:36, height:36, borderRadius:"50%", background:"rgba(255,255,255,0.06)", border:"1px solid rgba(255,255,255,0.1)", display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer" }}>
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
                   <path d="M7 1.5C4.5 1.5 3 3.5 3 5.5v2L1.5 9H12.5L11 7.5V5.5C11 3.5 9.5 1.5 7 1.5z" stroke="rgba(255,255,255,0.5)" strokeWidth="1.2" />
                   <path d="M5.5 9v.5C5.5 10.3 6.2 11 7 11s1.5-.7 1.5-1.5V9" stroke="rgba(255,255,255,0.5)" strokeWidth="1.2" />
                 </svg>
               </div>
-              <div style={{
-                width:36, height:36, borderRadius:"50%",
+              <Link href="/profile" aria-label="Open profile" style={{
+                width:36, height:36, borderRadius:"50%", textDecoration:"none",
                 background:"linear-gradient(135deg,#5B6EE8,#7b5ea7)",
                 display:"flex", alignItems:"center", justifyContent:"center",
                 fontWeight:800, fontSize:14, color:"#fff",
               }}>
                 {(displayName[0] || "?").toUpperCase()}
-              </div>
+              </Link>
             </div>
           </div>
 

@@ -173,6 +173,7 @@ export default function FileLibraryPage() {
   const [filteredFiles, setFilteredFiles] = useState<StudyFile[]>([])
   const [selectedFiles, setSelectedFiles] = useState<Set<string>>(new Set())
   const [isDeleting, setIsDeleting] = useState(false)
+  const [isMoving, setIsMoving] = useState(false)
   const [folders, setFolders] = useState<Folder[]>([])
   const [showCreateFolder, setShowCreateFolder] = useState(false)
   const [newFolderName, setNewFolderName] = useState("")
@@ -293,6 +294,8 @@ export default function FileLibraryPage() {
   }
 
   const handleDropOnFolder = async (folderId: string | null, fileId: string) => {
+    if (isMoving || isDeleting || !files.some(f => f.id === fileId && (f.folderId || null) !== folderId)) return
+    setIsMoving(true)
     try {
       await moveFileToFolder(fileId, folderId)
       // Update local state
@@ -305,6 +308,8 @@ export default function FileLibraryPage() {
     } catch (error) {
       console.error("Error moving file:", error)
       alert("Failed to move file")
+    } finally {
+      setIsMoving(false)
     }
   }
 
@@ -407,7 +412,7 @@ export default function FileLibraryPage() {
           background: rgba(91,110,232,0.15) !important;
         }
 
-        .fl-details-scroll { overflow-x:auto; border:1px solid rgba(255,255,255,0.08); border-radius:14px; background:rgba(255,255,255,0.025); }
+        .fl-details-scroll { width:100%; max-width:100%; min-width:0; overflow-x:auto; touch-action:pan-x pan-y; -webkit-overflow-scrolling:touch; border:1px solid rgba(255,255,255,0.08); border-radius:14px; background:rgba(255,255,255,0.025); }
         .fl-details-table { width:100%; min-width:650px; border-collapse:collapse; font-size:12px; }
         .fl-details-table th { text-align:left; color:rgba(255,255,255,0.48); font-size:11px; font-weight:600; background:rgba(255,255,255,0.035); }
         .fl-details-table th,.fl-details-table td { padding:10px 12px; border-bottom:1px solid rgba(255,255,255,0.06); }
@@ -419,6 +424,13 @@ export default function FileLibraryPage() {
         .fl-detail-meta { white-space:nowrap; color:rgba(255,255,255,0.55); }
         .fl-detail-button { color:inherit; background:transparent; border:none; cursor:pointer; font:inherit; padding:0; text-align:left; }
         .fl-view-toggle button:hover { color:#fff !important; }
+        .fl-mobile-scroll-controls,.fl-mobile-move { display:none; }
+        @media (max-width:767px) {
+          .fl-mobile-scroll-controls { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; color:rgba(255,255,255,0.55); font-size:11px; }
+          .fl-mobile-scroll-controls button { min-width:40px; min-height:36px; border:1px solid rgba(255,255,255,0.12); background:rgba(91,110,232,0.12); color:#b8c4ff; border-radius:8px; cursor:pointer; font-size:16px; }
+          .fl-mobile-move { display:block; color:#b8c4ff; background:#191933; border:1px solid rgba(91,110,232,0.35); border-radius:8px; padding:8px; font:inherit; font-size:12px; max-width:100%; }
+          .fl-library-content { padding:18px 16px !important; min-width:0; }
+        }
         /* checkbox */
         .fl-checkbox { accent-color: #5B6EE8; }
 
@@ -478,7 +490,7 @@ export default function FileLibraryPage() {
         <MobileHeaderNav />
         <Sidebar />
 
-        <div style={{ flex:1, display:"flex", flexDirection:"column", overflow:"hidden", position:"relative", zIndex:1 }} className="pt-14 md:pt-0">
+        <div style={{ flex:1, display:"flex", flexDirection:"column", overflow:"hidden", position:"relative", zIndex:1, minWidth:0 }} className="pt-14 md:pt-0">
 
           {/* ── Top bar ── */}
           <div style={{
@@ -520,11 +532,19 @@ export default function FileLibraryPage() {
                 <span style={{ fontSize:13, fontWeight:600, color:"rgba(255,255,255,0.5)" }}>Select All</span>
               </label>
 
+              {selectedFiles.size===1 && folders.length>0 && (
+                <select className="fl-mobile-move" aria-label="Move selected file" value="" disabled={isMoving||isDeleting}
+                  onChange={e=>{const destination=e.target.value;if(!destination)return;const id=Array.from(selectedFiles)[0];void handleDropOnFolder(destination==="__root__"?null:destination,id)}}>
+                  <option value="">{isMoving?"Moving…":"Move to…"}</option>
+                  <option value="__root__">File Library (root)</option>
+                  {folders.map(folder=><option key={folder.id} value={folder.id}>{folder.name}</option>)}
+                </select>
+              )}
               {/* Delete selected */}
               {selectedFiles.size > 0 && (
                 <button
                   onClick={handleDeleteSelected}
-                  disabled={isDeleting}
+                  disabled={isDeleting || isMoving}
                   style={{
                     padding:"6px 14px", borderRadius:8, fontSize:12, fontWeight:600,
                     color:"#ff8f8f", background:"rgba(255,107,107,0.1)",
@@ -609,7 +629,7 @@ export default function FileLibraryPage() {
           )}
 
           {/* ── Main content ── */}
-          <div style={{ flex:1, overflowY:"auto", padding:"24px 28px" }}>
+          <div className="fl-library-content" style={{ flex:1, overflowY:"auto", padding:"24px 28px" }}>
 
             {isLoading ? (
               <div style={{ display:"flex", alignItems:"center", justifyContent:"center", height:200, color:"rgba(255,255,255,0.35)", fontSize:14 }}>
@@ -885,12 +905,15 @@ function FileDetailsView({files,folders,selectedFiles,expandedFolders,onToggleSe
  const [sortKey,setSortKey]=useState<LibrarySortKey>("name")
  const [direction,setDirection]=useState<"asc"|"desc">("asc")
  const [dropTarget,setDropTarget]=useState<string|null>(null)
+ const scrollRef=useRef<HTMLDivElement>(null)
+ const [canDrag,setCanDrag]=useState(false)
+ useEffect(()=>{const mq=window.matchMedia("(min-width: 768px) and (pointer: fine)");const update=()=>setCanDrag(mq.matches);update();mq.addEventListener("change",update);return()=>mq.removeEventListener("change",update)},[])
  const {root,groups}=groupLibraryFiles(files,folders)
  const sort=(key:LibrarySortKey)=>{if(sortKey===key)setDirection(d=>d==="asc"?"desc":"asc");else{setSortKey(key);setDirection(key==="modified"?"desc":"asc")}}
  const date=(value:Date)=>value instanceof Date&&Number.isFinite(value.getTime())?value.toLocaleString(undefined,{year:"numeric",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"—"
  const fileRows=(items:StudyFile[],nested=false)=>sortLibraryItems(items.map(file=>({file,name:file.displayName||file.fileName,modified:file.lastModified||file.uploadedAt,type:libraryFileType(file),size:file.fileSize})),sortKey,direction).map(item=>{
   const file=item.file,selected=selectedFiles.has(file.id),accent=item.type==="PDF document"?"#f1948a":item.type==="Word document"?"#5dade2":"#7f9fff"
-  return <tr key={file.id} draggable onDragStart={e=>{e.dataTransfer.setData("text/plain",file.id);e.dataTransfer.effectAllowed="move"}} style={{background:selected?"rgba(91,110,232,0.13)":undefined}}>
+  return <tr key={file.id} draggable={canDrag} onDragStart={e=>{e.dataTransfer.setData("text/plain",file.id);e.dataTransfer.effectAllowed="move"}} style={{background:selected?"rgba(91,110,232,0.13)":undefined}}>
     <td style={{width:36}}><input type="checkbox" className="fl-checkbox" checked={selected} onChange={()=>onToggleSelection(file.id)} aria-label={"Select "+item.name}/></td>
     <td style={{maxWidth:0,width:"44%",paddingLeft:nested?32:12}}><a className="fl-detail-name" href={"/file-library/"+file.id} title={item.name}><span style={{display:"inline-flex",alignItems:"center",justifyContent:"center",width:26,height:28,borderRadius:7,flexShrink:0,background:accent+"33",fontSize:15}}>📄</span><span>{item.name}</span></a></td>
     <td className="fl-detail-meta">{date(item.modified)}</td><td className="fl-detail-meta">{item.type}</td><td className="fl-detail-meta" style={{textAlign:"right",fontVariantNumeric:"tabular-nums"}}>{librarySize(item.size)}</td><td/>
@@ -898,7 +921,15 @@ function FileDetailsView({files,folders,selectedFiles,expandedFolders,onToggleSe
  })
  const folderRows=sortLibraryItems(folders.map(folder=>({folder,name:folder.name,modified:folder.updatedAt,type:"File folder"})),sortKey,direction)
  const drop=(id:string|null,e:DragEvent)=>{e.preventDefault();setDropTarget(null);const fileId=e.dataTransfer.getData("text/plain");if(files.some(file=>file.id===fileId&&(file.folderId||null)!==id))onMove(id,fileId)}
- return <div className="fl-details-scroll"><table className="fl-details-table">
+ return <div style={{minWidth:0,maxWidth:"100%"}}>
+  <div className="fl-mobile-scroll-controls">
+    <span>Swipe or use arrows to view all columns</span>
+    <div style={{display:"flex",gap:6,flexShrink:0}}>
+      <button type="button" aria-label="Scroll details left" onClick={()=>scrollRef.current?.scrollBy({left:-240,behavior:"smooth"})}>‹</button>
+      <button type="button" aria-label="Scroll details right" onClick={()=>scrollRef.current?.scrollBy({left:240,behavior:"smooth"})}>›</button>
+    </div>
+  </div>
+  <div ref={scrollRef} className="fl-details-scroll" tabIndex={0} aria-label="Scrollable file details"><table className="fl-details-table">
   <thead><tr><th aria-label="Selection"/>{([{key:"name",label:"Name"},{key:"modified",label:"Date modified"},{key:"type",label:"Type"},{key:"size",label:"Size"}] as const).map(column=><th key={column.key} aria-sort={sortKey===column.key?(direction==="asc"?"ascending":"descending"):"none"} style={{textAlign:column.key==="size"?"right":"left",whiteSpace:"nowrap"}}><button type="button" className="fl-detail-button" onClick={()=>sort(column.key)}>{column.label}{sortKey===column.key?(direction==="asc"?" ↑":" ↓"):""}</button></th>)}<th aria-label="Actions"/></tr></thead>
   <tbody>
    {folderRows.map(item=>{
@@ -915,5 +946,5 @@ function FileDetailsView({files,folders,selectedFiles,expandedFolders,onToggleSe
    {fileRows(root)}
    {!files.length&&!folders.length&&<tr><td colSpan={6} style={{padding:32,textAlign:"center",color:"rgba(255,255,255,0.35)"}}>No files yet. Hit the + button to upload!</td></tr>}
   </tbody>
- </table></div>
+ </table></div></div>
 }

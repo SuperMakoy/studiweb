@@ -3,9 +3,12 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { logoutStudent } from "@/lib/student-session"
+import { useAuth } from "@/hooks/use-auth"
 
 export default function MobileHeaderNav() {
   const pathname = usePathname()
+  const { user } = useAuth()
+  const initial = (user?.displayName?.trim() || user?.email || "U")[0].toUpperCase()
 
   const navItems = [
     {
@@ -41,6 +44,7 @@ export default function MobileHeaderNav() {
         </svg>
       ),
     },
+    { label: "Profile", href: "/profile", icon: <span style={{width:24,height:24,borderRadius:"50%",background:"linear-gradient(135deg,#5B6EE8,#7b5ea7)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:800,color:"#fff",flexShrink:0}}>{initial}</span> },
   ]
 
   const handleLogout = async () => {
@@ -55,17 +59,18 @@ export default function MobileHeaderNav() {
     <div
       className="md:hidden fixed top-0 left-0 right-0 z-50"
       style={{
-        background: "rgba(13,13,43,0.92)",
+        height:56, boxSizing:"border-box",
+        background: "#0d0d2b",
         backdropFilter: "blur(12px)",
         borderBottom: "1px solid rgba(255,255,255,0.07)",
       }}
     >
-      <div className="flex items-center justify-between px-4 py-2.5">
+      <div style={{height:"100%",display:"flex",alignItems:"center",justifyContent:"space-between",padding:"0 8px",gap:4}}>
         {/* Logo */}
         <span
           style={{
             fontFamily: "'Syne', sans-serif",
-            fontSize: 20,
+            fontSize: "clamp(15px, 4.5vw, 20px)", flexShrink:0,
             fontWeight: 800,
             color: "#fff",
             letterSpacing: -0.5,
@@ -75,15 +80,15 @@ export default function MobileHeaderNav() {
         </span>
 
         {/* Navigation Icons */}
-        <div className="flex items-center gap-1">
+        <div style={{display:"flex",alignItems:"center",gap:2,flexShrink:0}}>
           {navItems.map((item) => {
-            const active = pathname === item.href
+            const active = pathname === item.href || (item.href === "/file-library" && pathname.startsWith("/file-library/"))
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 style={{
-                  padding: "7px 10px",
+                  width:36, height:40, padding:0, justifyContent:"center", flexShrink:0,
                   borderRadius: 9,
                   color: active ? "#9baeff" : "rgba(255,255,255,0.4)",
                   background: active ? "rgba(91,110,232,0.18)" : "transparent",
@@ -97,16 +102,17 @@ export default function MobileHeaderNav() {
                   transition: "all .2s",
                 }}
                 title={item.label}
+                aria-label={item.label}
+                aria-current={active?"page":undefined}
               >
                 {item.icon}
-                <span className="hidden xs:inline">{item.label}</span>
               </Link>
             )
           })}
           <button
             onClick={handleLogout}
             style={{
-              padding: "7px 10px",
+              width:36, height:40, padding:0, justifyContent:"center", flexShrink:0,
               borderRadius: 9,
               color: "rgba(255,107,107,0.7)",
               background: "transparent",
@@ -116,6 +122,7 @@ export default function MobileHeaderNav() {
               alignItems: "center",
             }}
             title="Logout"
+            aria-label="Logout"
           >
             <svg width="16" height="16" viewBox="0 0 14 14" fill="none">
               <path
